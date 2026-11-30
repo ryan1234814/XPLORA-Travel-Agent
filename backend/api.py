@@ -70,6 +70,10 @@ async def health_check():
     return {
         "status": "ok",
         "service": "xplora-backend",
+        # Render injects RENDER_GIT_COMMIT on each deploy — lets us confirm the
+        # live service is running the latest pushed commit.
+        "commit": (os.getenv("RENDER_GIT_COMMIT") or "")[:7] or None,
+        "branch": os.getenv("RENDER_GIT_BRANCH") or None,
         "api_status": get_api_status(),
     }
 
