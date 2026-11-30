@@ -24,6 +24,7 @@ from db.database import (
 )
 from backend import auth
 from config.api_config import get_api_status
+from config.mail_config import get_mail_config
 
 app = FastAPI()
 
@@ -74,6 +75,9 @@ async def health_check():
         # live service is running the latest pushed commit.
         "commit": (os.getenv("RENDER_GIT_COMMIT") or "")[:7] or None,
         "branch": os.getenv("RENDER_GIT_BRANCH") or None,
+        # Transport only — never exposes the key. "console" means no email
+        # credentials are set on this deployment.
+        "mail_provider": get_mail_config().provider,
         "api_status": get_api_status(),
     }
 
