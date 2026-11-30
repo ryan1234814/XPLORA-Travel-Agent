@@ -42,3 +42,27 @@ services:
         sync: true
       - key: PINECONE_INDEX_NAME
         value: "travel-guides"
+      # Itinerary email notifications. Set the credentials in the Render
+      # dashboard; EMAIL_PROVIDER auto-detects when left blank.
+      - key: EMAIL_PROVIDER
+        sync: true
+      - key: MAIL_FROM
+        sync: true
+      - key: MAIL_FROM_NAME
+        value: "XPLORA Travel"
+      - key: FRONTEND_URL
+        value: "https://xplora-travel-agent.vercel.app"
+      - key: RESEND_API_KEY
+        sync: true
+      - key: SMTP_HOST
+        sync: true
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: true
+      - key: SMTP_PASSWORD
+        sync: true
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: SMTP_USE_SSL
+        value: "false"

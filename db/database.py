@@ -170,6 +170,21 @@ CREATE TABLE IF NOT EXISTS place_reviews_cache (
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_cache_place_id ON place_reviews_cache (place_id);
+
+CREATE TABLE IF NOT EXISTS email_notifications (
+    id            BIGSERIAL PRIMARY KEY,
+    itinerary_id  BIGINT NOT NULL UNIQUE REFERENCES itineraries(id) ON DELETE CASCADE,
+    user_id       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    to_email      TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'pending',
+    attempts      INT NOT NULL DEFAULT 0,
+    provider      TEXT,
+    last_error    TEXT,
+    sent_at       TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_email_notifications_status ON email_notifications (status);
 """
 
 
@@ -293,6 +308,101 @@ def save_itinerary(origin, destination, duration, budget, interests, itinerary_d
     except Exception as db_err:
         print(f"Database error: {str(db_err)}")
         return None
+
+
+# ───────────────────── itinerary email notifications ─────────────────────
+
+def create_email_notification(itinerary_id, user_id, to_email, provider=None):
+    """Create (or fetch) the notification row for an itinerary.
+
+    ``itinerary_id`` is UNIQUE, so at most one row exists per itinerary and
+    concurrent/retried background tasks cannot send duplicate emails. Returns
+    ``{"id": ..., "status": ...}`` or None when the database is unavailable.
+    """
+    try:
+        ensure_schema()
+        row = query_one(
+            """
+            INSERT INTO email_notifications (itinerary_id, user_id, to_email, provider)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (itinerary_id) DO NOTHING
+            RETURNING id, status
+            """,
+            (itinerary_id, user_id, to_email, provider),
+        )
+        if row:
+            return row
+        return query_one(
+            "SELECT id, status FROM email_notifications WHERE itinerary_id = %s",
+            (itinerary_id,),
+        )
+    except Exception as e:
+        print(f"create_email_notification error: {e}")
+        return None
+
+
+def mark_email_sent(notification_id, provider=None):
+    try:
+        ensure_schema()
+        execute(
+            """
+            UPDATE email_notifications
+               SET status = 'sent',
+                   provider = COALESCE(%s, provider),
+                   attempts = attempts + 1,
+                   last_error = NULL,
+                   sent_at = now(),
+                   updated_at = now()
+             WHERE id = %s
+            """,
+            (provider, notification_id),
+        )
+        return True
+    except Exception as e:
+        print(f"mark_email_sent error: {e}")
+        return False
+
+
+def mark_email_failed(notification_id, error):
+    try:
+        ensure_schema()
+        execute(
+            """
+            UPDATE email_notifications
+               SET status = 'failed',
+                   attempts = attempts + 1,
+                   last_error = %s,
+                   updated_at = now()
+             WHERE id = %s
+            """,
+            ((error or "")[:1000], notification_id),
+        )
+        return True
+    except Exception as e:
+        print(f"mark_email_failed error: {e}")
+        return False
+
+
+def list_failed_email_notifications(limit=50):
+    """Rows a future retry worker can pick up (itinerary details joined in)."""
+    try:
+        ensure_schema()
+        return query_all(
+            """
+            SELECT n.id, n.itinerary_id, n.user_id, n.to_email, n.attempts,
+                   n.last_error, n.updated_at, i.destination, i.origin,
+                   i.duration, i.travel_dates, i.budget
+              FROM email_notifications n
+              JOIN itineraries i ON i.id = n.itinerary_id
+             WHERE n.status = 'failed'
+             ORDER BY n.updated_at ASC
+             LIMIT %s
+            """,
+            (min(int(limit or 50), 200),),
+        )
+    except Exception as e:
+        print(f"list_failed_email_notifications error: {e}")
+        return []
 
 
 def list_user_itineraries(user_id, limit=50):

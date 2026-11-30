@@ -4,7 +4,7 @@ import time
 import uuid
 from collections import defaultdict
 from typing import Annotated
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -511,7 +511,7 @@ async def scrapling_search_endpoint(q: str = "", origin: str = "", destination: 
 
 
 @app.post("/api/generate-itinerary")
-async def generate_itinerary(req: PlanRequest, user: OptionalUser):
+async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks, user: OptionalUser):
     try:
         agent_system = get_agent_system()
         
@@ -568,7 +568,7 @@ async def generate_itinerary(req: PlanRequest, user: OptionalUser):
             print(f"[WARNING] Post-enrichment failed: {enrich_e}")
         
         # Store in Neon Postgres, owned by the signed-in user when there is one
-        save_itinerary(
+        itinerary_id = save_itinerary(
             req.origin, 
             req.destination, 
             req.duration, 
@@ -586,7 +586,35 @@ async def generate_itinerary(req: PlanRequest, user: OptionalUser):
             title=req.title,
             user_id=(user or {}).get("id")
         )
-        
+
+        # Email the signed-in user from the centralized sender. This runs as a
+        # background task so a slow/unavailable mail provider can never delay
+        # the response or break itinerary generation. Guests have no address.
+        if itinerary_id and user and user.get("email"):
+            try:
+                from backend.mailer import send_itinerary_email
+
+                background_tasks.add_task(
+                    send_itinerary_email,
+                    to_email=user["email"],
+                    user_name=user.get("display_name"),
+                    itinerary_id=itinerary_id,
+                    summary={
+                        "user_id": user.get("id"),
+                        "destination": req.destination,
+                        "origin": req.origin,
+                        "duration": req.duration,
+                        "budget": req.budget,
+                        "travel_dates": req.travel_dates,
+                        "interests": req.interests,
+                        "group_size": req.group_size,
+                        "group_type": req.group_type,
+                        "itinerary_data": itinerary_data,
+                    },
+                )
+            except Exception as mail_error:
+                print(f"[mail] Could not schedule itinerary email: {mail_error}")
+
         # Clean the output (some components might return strings instead of dicts)
         # The invoke function handles most of the robust parsing
         

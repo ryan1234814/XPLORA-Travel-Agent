@@ -106,6 +106,23 @@ TOMORROW_IO_API_KEY="your_tomorrow_io_key_here"
 # Optional — RAG knowledge base
 PINECONE_API_KEY="your_pinecone_api_key_here"
 PINECONE_INDEX_NAME="travel-guides"
+
+# Optional — itinerary "ready" emails (console = log only, no mail sent)
+EMAIL_PROVIDER="console"            # smtp | resend | console (blank = auto-detect)
+MAIL_FROM="no-reply@yourdomain.com"
+MAIL_FROM_NAME="XPLORA Travel"
+FRONTEND_URL="http://localhost:3000"
+
+# SMTP transport (Gmail: smtp.gmail.com:465 + App Password)
+SMTP_HOST=""
+SMTP_PORT="587"
+SMTP_USER=""
+SMTP_PASSWORD=""
+SMTP_USE_TLS="true"
+SMTP_USE_SSL="false"
+
+# Resend transport (recommended for production)
+RESEND_API_KEY=""
 ```
 
 ### 3. Set Up the Database
@@ -169,6 +186,23 @@ If the LLM is unavailable, the system falls back to DuckDuckGo web search to sti
   is present, so `/api/auth/itineraries` returns only your own trips (the heavy itinerary JSON is
   left out of the list and fetched per trip when you reopen one).
 - `/dashboard` is the protected route; `/app` still works signed out, it just doesn't archive.
+
+### Itinerary Email Notifications
+
+When a signed-in user generates an itinerary, the backend emails them from the single
+centralized `MAIL_FROM` address once the itinerary is saved. Delivery runs as a FastAPI
+background task, so it never delays the response or fails trip generation.
+
+- One recipient per itinerary, recorded in `email_notifications` (`itinerary_id` is
+  UNIQUE) — retries cannot double-send.
+- Transport is chosen by `EMAIL_PROVIDER` (`smtp`, `resend`, or `console`). With no
+  credentials configured it defaults to `console`, which only logs a line, so local dev
+  never sends real mail.
+- Set `FRONTEND_URL` so the "View your itinerary" button links to the right dashboard.
+- For production, use Resend or an SMTP provider on a domain with SPF/DKIM/DMARC.
+- With Resend, `onboarding@resend.dev` only delivers to the Resend account owner;
+  verify a domain at resend.com/domains and set `MAIL_FROM` to that domain to email
+  real users.
 
 ## LLM Providers
 
