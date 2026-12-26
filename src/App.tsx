@@ -147,6 +147,7 @@ import AskPlace from './pages/AskPlace';
 import SmartPackTracker from './components/SmartPackTracker';
 import { PlaceEnrichment } from './components/PlaceEnrichment';
 import TripRating from './components/TripRating';
+import ItineraryRouteMap from './components/ItineraryRouteMap';
 import { generateItineraryICS, generateItineraryPDF } from './utils/export';
 
 // API Configuration
@@ -1568,6 +1569,12 @@ function App() {
                       groupSize={groupSize}
                       pace={pace}
                       interests={selectedInterests}
+                    />
+
+                    <ItineraryRouteMap
+                      activities={itinerary.days?.[activeTab]?.activities || []}
+                      destination={destination}
+                      dayLabel={itinerary.days?.[activeTab]?.day_name || `Day ${activeTab + 1}`}
                     />
 
                     {/* Trip Rating - Social Proof & RLHF Loop */}
