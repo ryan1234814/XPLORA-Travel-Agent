@@ -21,6 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import LandingJourneyMap from '../components/LandingJourneyMap';
 import { useAuth } from '../utils/auth';
 
 /* ------------------------------------------------------------------ *
@@ -482,6 +483,43 @@ export default function Landing() {
                 </AnimatePresence>
               </div>
             </motion.div>
+          </div>
+        </section>
+
+        {/* ===== Route preview ===== */}
+        <section className="border-t border-white/[0.07] px-5 py-16 sm:py-20" aria-labelledby="journey-map-title">
+          <div className="mx-auto grid max-w-wide items-center gap-9 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
+            <Reveal>
+              <p className="eyebrow mb-4">See the shape of the trip</p>
+              <h2 id="journey-map-title" className="text-display-md font-semibold text-white">
+                Your itinerary,<br />
+                <span className="text-slate-500">in motion.</span>
+              </h2>
+              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-400">
+                Follow every stop, see how the journey connects, and zoom in when a route catches your eye.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/app')}
+                className="group mt-7 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-sky-300 transition-colors hover:text-sky-200"
+              >
+                Map my own journey
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+              </button>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <div className="landing-journey-card">
+                <div className="landing-journey-map-head">
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-[0.15em] text-slate-500">Sample route</p>
+                    <p className="mt-1 text-[14px] font-medium text-white">London <span className="px-1 text-slate-600">→</span> Barcelona</p>
+                  </div>
+                  <span className="landing-journey-status"><i /> Route preview</span>
+                </div>
+                <LandingJourneyMap />
+                <p className="landing-journey-caption">Drag to explore. Use the controls to zoom. Your plan gets the same connected view.</p>
+              </div>
+            </Reveal>
           </div>
         </section>
 

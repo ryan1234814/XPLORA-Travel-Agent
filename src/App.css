@@ -47,6 +47,29 @@
 @keyframes route-pulse { 50% { opacity: .35; transform: scale(.75); } }
 @media (max-width: 640px) { .route-map-header { align-items: flex-start; flex-direction: column; padding: 19px 18px 15px; gap: 10px; }.itinerary-route-map { height: 285px; }.route-map-caption { padding: 12px 18px 14px; } }
 
+/* ---- Landing journey preview ---- */
+.landing-journey-card { overflow: hidden; border: 1px solid rgba(245, 241, 232, .12); border-radius: 12px; background: #172723; box-shadow: 0 18px 46px rgba(0, 0, 0, .18); }
+.landing-journey-map-head { display: flex; align-items: center; justify-content: space-between; padding: 17px 19px 15px; border-bottom: 1px solid rgba(245, 241, 232, .08); }
+.landing-journey-status { display: inline-flex; align-items: center; gap: 7px; color: #a8b4b0; font: 10px/1 'DM Mono', monospace; }
+.landing-journey-status i { width: 6px; height: 6px; border-radius: 50%; background: #75b8a5; box-shadow: 0 0 0 4px rgba(117, 184, 165, .12); }
+.landing-journey-map { height: 360px; background: #d8e2df; }
+.landing-journey-map .leaflet-tile { filter: saturate(.6) contrast(.92) brightness(.94); }
+.landing-journey-map .leaflet-control-zoom { overflow: hidden; border: 1px solid rgba(16, 33, 30, .15); border-radius: 8px; box-shadow: 0 4px 14px rgba(16, 33, 30, .14); }
+.landing-journey-map .leaflet-control-zoom a { width: 28px; height: 28px; color: #10211e; line-height: 28px; }
+.landing-journey-map .leaflet-control-attribution { background: rgba(245, 241, 232, .78); color: #56635f; font-size: 8px; }
+.landing-journey-map .leaflet-control-attribution a { color: #247866; }
+.landing-journey-caption { padding: 12px 19px 14px; color: #94a3a0; font-size: 11px; line-height: 1.45; }
+.landing-route-stop-wrap, .landing-route-traveller-wrap, .landing-route-mode-wrap { background: transparent !important; border: 0 !important; }
+.landing-route-stop { position: relative; display: inline-flex; align-items: center; gap: 5px; width: max-content; padding: 5px 8px 5px 5px; border: 1px solid rgba(16, 33, 30, .14); border-radius: 999px; background: #f5f1e8; color: #10211e; font: 600 10px/1 'DM Sans', sans-serif; box-shadow: 0 3px 10px rgba(16, 33, 30, .18); white-space: nowrap; }
+.landing-route-stop b { display: grid; width: 16px; height: 16px; place-items: center; border-radius: 50%; background: #10211e; color: #f5f1e8; font: 500 8px/1 'DM Mono', monospace; }
+.landing-route-stop::after { position: absolute; width: 8px; height: 8px; border: 2px solid #f5f1e8; border-radius: 50%; background: #10211e; content: ''; }
+.landing-route-stop-top { transform: translate(-15px, -37px); }.landing-route-stop-top::after { bottom: -13px; left: 16px; }
+.landing-route-stop-right { transform: translate(11px, -30px); }.landing-route-stop-right::after { bottom: -13px; left: 10px; }
+.landing-route-stop-bottom { transform: translate(-16px, 13px); }.landing-route-stop-bottom::after { top: -13px; left: 16px; }
+.landing-route-mode { display: inline-block; padding: 5px 8px; border-radius: 999px; background: #247866; color: #f5f1e8; font: 500 9px/1 'DM Mono', monospace; white-space: nowrap; box-shadow: 0 3px 10px rgba(16, 33, 30, .18); transform: translate(-22px, -22px); }
+.landing-route-traveller { display: grid; width: 26px; height: 26px; place-items: center; border: 2px solid #f5f1e8; border-radius: 50%; background: #247866; color: #f5f1e8; font-size: 14px; box-shadow: 0 3px 12px rgba(16, 33, 30, .34); }
+@media (max-width: 640px) { .landing-journey-map { height: 300px; }.landing-journey-map-head { padding: 15px 16px 13px; }.landing-journey-caption { padding: 11px 16px 13px; }.landing-journey-status { display: none; } }
+
 /* Card on a page that already has a card background */
 .panel {
   background: #1c2b27;
