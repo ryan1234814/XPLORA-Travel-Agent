@@ -725,13 +725,13 @@ function App() {
                 <button
                   onClick={() => navigate('/dashboard')}
                   title={user.email}
-                  className="max-w-[140px] truncate rounded-full border border-sky-500/30 bg-sky-500/12 px-3 py-1.5 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+                  className="hidden max-w-[140px] truncate rounded-full border border-sky-500/30 bg-sky-500/12 px-3 py-1.5 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20 sm:block"
                 >
                   {(user.display_name || user.email).split(' ')[0]}
                 </button>
                 <button
                   onClick={async () => { await signOut(); handleReset(); }}
-                  className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-slate-400 transition-colors hover:text-white"
+                  className="hidden rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-slate-400 transition-colors hover:text-white sm:block"
                 >
                   Sign out
                 </button>
@@ -2021,7 +2021,7 @@ function App() {
                   animate={{ scale: 1, y: 0, opacity: 1 }}
                   exit={{ scale: 0.94, y: 24, opacity: 0 }}
                   transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-                  className="relative w-full max-w-4xl max-h-[85vh] overflow-y-auto flat-card p-8 md:p-12 flex flex-col gap-8 custom-scrollbar text-left"
+                  className="relative w-full max-w-4xl max-h-[85vh] overflow-y-auto flat-card p-5 sm:p-8 md:p-12 flex flex-col gap-6 sm:gap-8 custom-scrollbar text-left"
                 >
                   {/* Header */}
                   {/* Decorative header accent */}
@@ -2248,7 +2248,7 @@ function App() {
                 exit={{ opacity: 0, y: 100 }}
                 className="fixed bottom-10 left-1/2 -translate-x-1/2 w-full max-w-xl px-4 z-50 flex justify-center"
               >
-                <div className="bg-[#1d1d1f] text-white px-5 py-4 rounded-xl flex items-center gap-4 border border-red-500/30 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)]">
+                <div className="bg-[#1d1d1f] text-white px-4 py-3.5 sm:px-5 sm:py-4 rounded-xl flex items-center gap-3 sm:gap-4 border border-red-500/30 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)]">
                   <div className="bg-white/15 p-3 rounded-xl shrink-0">
                     <RefreshCcw className="w-5 h-5 animate-spin-slow" />
                   </div>

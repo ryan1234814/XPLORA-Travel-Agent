@@ -50,7 +50,7 @@ function TripCard({
         <button
           onClick={() => onDelete(trip.id)}
           title="Delete this saved trip"
-          className="shrink-0 rounded-lg border border-white/10 p-2 text-slate-500 opacity-0 transition-all hover:border-red-400/40 hover:text-red-300 group-hover:opacity-100"
+          className="shrink-0 rounded-lg border border-white/10 p-2 text-slate-500 opacity-100 transition-all hover:border-red-400/40 hover:text-red-300 sm:opacity-0 sm:group-hover:opacity-100"
         >
           <Trash2 className="w-4 h-4" />
         </button>

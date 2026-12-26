@@ -205,7 +205,7 @@ export default function AskPlace() {
   return (
     <div className="md:h-full flex flex-col md:overflow-hidden">
       {/* Header area with inputs */}
-      <div className="shrink-0 px-6 md:px-8 pt-6 md:pt-8 pb-6 border-b border-white/5">
+      <div className="shrink-0 px-4 sm:px-6 md:px-8 pt-5 sm:pt-6 md:pt-8 pb-5 sm:pb-6 border-b border-white/5">
         <div className="flex items-center gap-3 mb-6">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
             <Search className="h-4 w-4 text-sky-300" />
@@ -293,7 +293,7 @@ export default function AskPlace() {
       </div>
 
       {/* Results area */}
-      <div className="flex-1 md:overflow-y-auto px-6 md:px-8 py-6">
+      <div className="flex-1 md:overflow-y-auto px-4 sm:px-6 md:px-8 py-5 sm:py-6">
         <AnimatePresence mode="wait">
           {/* Loading state */}
           {isLoading && !result && (
