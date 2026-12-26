@@ -17,38 +17,22 @@ export default {
     colors: {
       transparent: "transparent",
       current: "currentColor",
-      white: "#ffffff",
-      black: "#000000",
+      white: "#f5f1e8",
+      black: "#10211e",
 
       // Accent — Google blue family. 300 is the dark-surface text accent
       // (high contrast on black), 400/500 are solid fills for CTAs.
       sky: {
-        50: "#e8f0fe",
-        100: "#d2e3fc",
-        200: "#aecbfa",
-        300: "#8ab4f8", // links, eyebrows, labels on dark
-        400: "#669df6", // solid fills, indicators
-        500: "#1a73e8", // primary CTA fill
-        600: "#1765cc",
-        700: "#174ea6",
-        800: "#0f3d82",
-        900: "#0a2b5c",
-        950: "#061a38",
+        50: "#e5f2ed", 100: "#cce4dc", 200: "#9ccfc0", 300: "#75b8a5",
+        400: "#4d9c87", 500: "#247866", 600: "#1d6456", 700: "#185044",
+        800: "#143f36", 900: "#102f29", 950: "#0b221e",
       },
 
       // Neutrals — Apple's neutral grey ramp (warm-neutral, not blue-grey).
       slate: {
-        50: "#f5f5f7",
-        100: "#e8e8ed",
-        200: "#d2d2d7",
-        300: "#a1a1a6",
-        400: "#86868b",
-        500: "#6e6e73",
-        600: "#48484a",
-        700: "#333336",
-        800: "#232326",
-        900: "#1d1d1f",
-        950: "#0a0a0b",
+        50: "#f5f1e8", 100: "#e8e2d6", 200: "#d9d0c2", 300: "#b8b0a5",
+        400: "#969188", 500: "#77766f", 600: "#5a5c56", 700: "#414842",
+        800: "#2a342f", 900: "#1c2824", 950: "#14211e",
       },
 
       // Semantic only — kept narrow on purpose.
@@ -78,26 +62,24 @@ export default {
     extend: {
       colors: {
         accent: {
-          DEFAULT: "#1a73e8",
-          light: "#8ab4f8",
-          dark: "#174ea6",
+        DEFAULT: "#247866",
+        light: "#75b8a5",
+        dark: "#185044",
         },
         surface: {
-          deep: "#000000",
-          base: "#0a0a0b",
-          card: "#161617",
-          raised: "#1d1d1f",
+        deep: "#10211e",
+        base: "#14211e",
+        card: "#1c2b27",
+        raised: "#263630",
         },
         hairline: "rgba(255,255,255,0.10)",
       },
       fontFamily: {
         sans: [
-          "-apple-system", "BlinkMacSystemFont", "SF Pro Display", "SF Pro Text",
-          "Inter", "Outfit", "Segoe UI", "Helvetica Neue", "sans-serif",
+          "DM Sans", "Inter", "Segoe UI", "Helvetica Neue", "sans-serif",
         ],
         display: [
-          "Outfit", "-apple-system", "BlinkMacSystemFont", "SF Pro Display",
-          "Inter", "Segoe UI", "Helvetica Neue", "sans-serif",
+          "Instrument Serif", "Iowan Old Style", "Baskerville", "Georgia", "serif",
         ],
         mono: ["SF Mono", "ui-monospace", "Menlo", "Consolas", "monospace"],
       },

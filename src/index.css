@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Instrument+Serif:ital@0;1&display=swap');
 @import 'leaflet/dist/leaflet.css';
 
 @tailwind base;
@@ -11,21 +11,21 @@
    and type does the hierarchy work. */
 
 :root {
-  --accent: #1a73e8;
-  --accent-light: #8ab4f8;
-  --accent-dark: #174ea6;
+  --accent: #247866;
+  --accent-light: #75b8a5;
+  --accent-dark: #185044;
 
-  --bg-deep: #000000;
-  --bg-base: #0a0a0b;
-  --bg-card: #161617;
-  --bg-raised: #1d1d1f;
+  --bg-deep: #10211e;
+  --bg-base: #14211e;
+  --bg-card: #1c2b27;
+  --bg-raised: #263630;
 
   --hairline: rgba(255, 255, 255, 0.10);
   --hairline-soft: rgba(255, 255, 255, 0.06);
 
-  --text-primary: #f5f5f7;
-  --text-secondary: #a1a1a6;
-  --text-tertiary: #86868b;
+  --text-primary: #f5f1e8;
+  --text-secondary: #c4c1b8;
+  --text-tertiary: #969188;
 
   --nav-h: 48px;
 }
@@ -47,7 +47,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-deep);
   color: var(--text-primary);
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+  font-family: 'DM Sans', sans-serif;
   font-size: 17px;
   line-height: 1.47;
   letter-spacing: -0.011em;
@@ -55,18 +55,17 @@ body {
 }
 
 h1, h2, h3, h4 {
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
-  letter-spacing: -0.028em;
-  line-height: 1.06;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: .99;
 }
 
 /* Page background — Apple's pure-black stage with one very soft blue bloom
    at the top. No drifting orbs, no colour noise. */
 .main-gradient {
   position: relative;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(26, 115, 232, 0.10) 0%, transparent 70%),
-    var(--bg-deep);
+  background: var(--bg-deep);
   min-height: 100vh;
 }
 
@@ -93,7 +92,7 @@ h1, h2, h3, h4 {
   width: 5px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(138, 180, 248, 0.3);
+  background: rgba(117, 184, 165, 0.3);
   border-radius: 999px;
 }
 
@@ -148,7 +147,7 @@ h1, h2, h3, h4 {
 }
 
 ::selection {
-  background: rgba(26, 115, 232, 0.45);
+  background: rgba(36, 120, 102, 0.62);
   color: #ffffff;
 }
 
@@ -204,4 +203,6 @@ a {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--accent-light);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
 }

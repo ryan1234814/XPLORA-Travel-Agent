@@ -427,8 +427,8 @@ export default function Landing() {
               transition={{ duration: 0.8, delay: 0.14, ease: EASE }}
               className="mt-6 max-w-lg text-[16px] leading-relaxed text-slate-300 sm:text-[18px]"
             >
-              Six AI agents research, design and cost your trip in real time — then hand you a
-              day-by-day plan you can actually follow.
+              A focused travel team researches the details that change a trip — then gives you a
+              day-by-day plan that feels grounded, not generated.
             </motion.p>
 
             <motion.div
@@ -548,7 +548,7 @@ export default function Landing() {
                 <h2 id="agents-title" className="text-display-lg font-semibold text-white">
                   Six agents.
                   <br />
-                  <span className="text-slate-500">One journey.</span>
+                <span className="text-slate-500">One considered journey.</span>
                 </h2>
                 <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-400">
                   Each agent owns one discipline and passes its findings to the next, so nothing about
