@@ -372,14 +372,77 @@ def _safe_search(query: str, max_results: int = 3) -> List[Dict[str, str]]:
         return []
 
 
-def geocode(place: str) -> Dict[str, Any]:
-    try:
-        from agents.tools.travel import geocode_place
+_GEOCODE_CACHE: Dict[str, tuple] = {}
+_GEOCODE_TTL_SECONDS = 24 * 3600
 
-        return geocode_place(place) or {}
-    except Exception as exc:
-        print(f"[Compare] geocode failed for {place!r}: {exc}")
+
+def _geocode_open_meteo(place: str) -> Dict[str, Any]:
+    """Fast, key-free geocoder that works well from datacenter IPs."""
+    import requests
+
+    parts = [p.strip() for p in place.split(",") if p.strip()]
+    if not parts:
         return {}
+    params = {"name": parts[0], "count": 5, "language": "en", "format": "json"}
+    resp = requests.get(
+        "https://geocoding-api.open-meteo.com/v1/search",
+        params=params,
+        headers={"User-Agent": "XPLORA-travel-agent/1.0"},
+        timeout=10,
+    )
+    if resp.status_code != 200:
+        return {}
+    results = (resp.json() or {}).get("results") or []
+    if not results:
+        return {}
+    wanted_country = parts[1].lower() if len(parts) >= 2 else ""
+    chosen = None
+    if wanted_country:
+        for row in results:
+            country = str(row.get("country") or "").lower()
+            if country == wanted_country or country.startswith(wanted_country) or wanted_country.startswith(country):
+                chosen = row
+                break
+    if chosen is None:
+        chosen = results[0]
+    lat = chosen.get("latitude")
+    lng = chosen.get("longitude")
+    if lat is None or lng is None:
+        return {}
+    pieces = [str(chosen.get("name") or parts[0])]
+    if chosen.get("admin1"):
+        pieces.append(str(chosen["admin1"]))
+    if chosen.get("country"):
+        pieces.append(str(chosen["country"]))
+    return {
+        "display_name": ", ".join(pieces),
+        "lat": float(lat),
+        "lng": float(lng),
+        "type": chosen.get("feature_code") or "place",
+    }
+
+
+def geocode(place: str) -> Dict[str, Any]:
+    key = place.strip().lower()
+    cached = _GEOCODE_CACHE.get(key)
+    if cached and time.time() - cached[0] <= _GEOCODE_TTL_SECONDS:
+        return cached[1]
+    result: Dict[str, Any] = {}
+    try:
+        result = _geocode_open_meteo(place)
+    except Exception as exc:
+        print(f"[Compare] Open-Meteo geocode failed for {place!r}: {exc}")
+    if not result:
+        try:
+            from agents.tools.travel import geocode_place
+
+            result = geocode_place(place) or {}
+        except Exception as exc:
+            print(f"[Compare] geocode failed for {place!r}: {exc}")
+            result = {}
+    if result and len(_GEOCODE_CACHE) < 500:
+        _GEOCODE_CACHE[key] = (time.time(), result)
+    return result
 
 
 def research_origin(name: str) -> Dict[str, Any]:
