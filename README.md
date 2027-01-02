@@ -193,8 +193,9 @@ If the LLM is unavailable, the system falls back to DuckDuckGo web search to sti
   `/api/auth/itineraries` returns only your own trips (the heavy itinerary JSON is left out
   of the list and fetched per trip when you reopen one). It and the other provider-backed
   endpoints (`/api/ask-place`, `/api/itinerary-description`, `/api/scrapling-search`,
-  `/api/place-enrichment`, `/api/places-batch`, `/api/trip-rating`) require a session and
-  are rate-limited per account and per IP. `GET /api/trip-rating` stays public.
+  `/api/place-enrichment`, `/api/places-batch`, `/api/trip-rating`, `/api/compare-destinations`)
+  require a session and are rate-limited per account and per IP. `GET /api/trip-rating` and
+  `GET /api/compare-destinations/catalog` stay public.
 - Google Places photos are proxied through `/api/place-photo`, so the API key never reaches
   the browser (photo URLs returned to clients are key-free `/api/place-photo?ref=…` URLs).
 - `/app` and `/dashboard` are protected routes; signed-out visitors are sent to `/login?next=…`

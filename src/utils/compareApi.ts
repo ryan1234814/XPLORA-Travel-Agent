@@ -8,6 +8,7 @@ import type {
 
 const client = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
   // Unknown places trigger live geocoding + web searches on the backend.
   timeout: 90000,
 });

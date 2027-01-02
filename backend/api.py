@@ -1192,13 +1192,16 @@ async def compare_catalog():
 
 
 @app.post("/api/compare-destinations")
-def compare_destinations_endpoint(req: CompareRequest):
+def compare_destinations_endpoint(req: CompareRequest, request: Request, user: CurrentUser):
     """One structured call returns every comparable field for 2-3 destinations.
 
     Cities in the curated atlas answer instantly. Any other typed place is
     researched live with a real web search and geocoding (no LLM). Uses a sync
     handler so FastAPI runs the searches in its worker thread pool.
     """
+    # Live web research for unknown places can fan out to third-party services,
+    # so require a signed-in account and apply a per-user/IP quota.
+    _enforce_user_rate_limit(request, user, "compare", 3600, 120)
     try:
         return build_hybrid_comparison(
             destinations=req.destinations,
