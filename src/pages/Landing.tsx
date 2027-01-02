@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Compass,
   Search,
@@ -158,11 +158,13 @@ export default function Landing() {
     navigate(user ? target : authPath('signup', target));
   };
 
-  const navLinks = [
+  const navLinks: Array<{ href?: string; to?: string; label: string }> = [
     { href: '#atlas', label: '3D atlas' },
     { href: '#destinations', label: 'Destinations' },
     { href: '#agents', label: 'Agents' },
     { href: '#how', label: 'How it works' },
+    { to: '/radar', label: 'Radar' },
+    { to: '/phrases', label: 'Phrasebook' },
   ];
 
   const activePlace = HERO_PLACES[heroIndex];
@@ -195,16 +197,26 @@ export default function Landing() {
             <span className="text-[17px] font-semibold tracking-[-0.01em]">XPLORA</span>
           </a>
 
-          <div className="hidden items-center gap-8 md:flex">
-            {navLinks.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className="text-[14px] text-ink-soft transition-colors duration-150 hover:text-ink"
-              >
-                {l.label}
-              </a>
-            ))}
+          <div className="hidden items-center gap-7 md:flex">
+            {navLinks.map((l) =>
+              l.to ? (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className="text-[14px] text-ink-soft transition-colors duration-150 hover:text-ink"
+                >
+                  {l.label}
+                </Link>
+              ) : (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  className="text-[14px] text-ink-soft transition-colors duration-150 hover:text-ink"
+                >
+                  {l.label}
+                </a>
+              ),
+            )}
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
@@ -241,16 +253,27 @@ export default function Landing() {
           {menuOpen && (
             <div className="absolute inset-x-0 top-full border-b border-line bg-paper px-6 py-4 shadow-soft md:hidden">
               <div className="flex flex-col gap-1">
-                {navLinks.map((l) => (
-                  <a
-                    key={l.href}
-                    href={l.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="py-2 text-[15px] text-ink-soft transition-colors hover:text-ink"
-                  >
-                    {l.label}
-                  </a>
-                ))}
+                {navLinks.map((l) =>
+                  l.to ? (
+                    <Link
+                      key={l.to}
+                      to={l.to}
+                      onClick={() => setMenuOpen(false)}
+                      className="py-2 text-[15px] text-ink-soft transition-colors hover:text-ink"
+                    >
+                      {l.label}
+                    </Link>
+                  ) : (
+                    <a
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setMenuOpen(false)}
+                      className="py-2 text-[15px] text-ink-soft transition-colors hover:text-ink"
+                    >
+                      {l.label}
+                    </a>
+                  ),
+                )}
               </div>
               <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-4">
                 <button
@@ -571,6 +594,8 @@ export default function Landing() {
               <a href="#destinations" className="transition-colors duration-150 hover:text-ink">Destinations</a>
               <a href="#agents" className="transition-colors duration-150 hover:text-ink">Agents</a>
               <a href="#how" className="transition-colors duration-150 hover:text-ink">How it works</a>
+              <Link to="/radar" className="transition-colors duration-150 hover:text-ink">Radar</Link>
+              <Link to="/phrases" className="transition-colors duration-150 hover:text-ink">Phrasebook</Link>
               <button type="button" onClick={() => navigate(authPath('login'))} className="transition-colors duration-150 hover:text-ink">
                 Sign in
               </button>

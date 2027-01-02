@@ -405,3 +405,27 @@ html.dark .landing-journey-map .leaflet-tile {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Print: phrasebook cheat sheet ---- */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .print-sheet .flat-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .print-sheet li {
+    break-inside: avoid;
+    border-color: #d9d4cb !important;
+    background: #ffffff !important;
+  }
+}

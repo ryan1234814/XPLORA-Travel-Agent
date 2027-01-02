@@ -10,6 +10,8 @@ import Signup from './pages/Signup'
 import ForgotPassword from './pages/ForgotPassword'
 import AuthGate from './components/AuthGate'
 import Dashboard from './pages/Dashboard'
+import Phrases from './pages/Phrases'
+import Radar from './pages/Radar'
 import { warmBackend } from './utils/apiBase'
 import { refreshAuth } from './utils/auth'
 
@@ -27,6 +29,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/phrases" element={<Phrases />} />
+        <Route path="/radar" element={<Radar />} />
         <Route path="/dashboard" element={<AuthGate><Dashboard /></AuthGate>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

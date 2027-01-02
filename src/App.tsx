@@ -44,6 +44,8 @@ import {
   LogIn,
   Loader2,
   Plus,
+  CalendarRange,
+  Languages,
 } from 'lucide-react';
 import axios from 'axios';
 import BrandMark from './components/BrandMark';
@@ -866,6 +868,20 @@ function App() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Link
+              to="/radar"
+              className="hidden h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-raised hover:text-ink lg:flex"
+            >
+              <CalendarRange className="h-4 w-4" />
+              Radar
+            </Link>
+            <Link
+              to="/phrases"
+              className="hidden h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-raised hover:text-ink lg:flex"
+            >
+              <Languages className="h-4 w-4" />
+              Phrasebook
+            </Link>
             <ThemeToggle className="h-8 w-8" />
             {user ? (
               <>
