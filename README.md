@@ -185,7 +185,8 @@ If the LLM is unavailable, the system falls back to DuckDuckGo web search to sti
 - `/api/generate-itinerary` stores the plan with the caller's `user_id` when a session cookie
   is present, so `/api/auth/itineraries` returns only your own trips (the heavy itinerary JSON is
   left out of the list and fetched per trip when you reopen one).
-- `/dashboard` is the protected route; `/app` still works signed out, it just doesn't archive.
+- `/app` and `/dashboard` are protected routes; signed-out visitors are sent to `/login?next=…`
+  and returned to the requested page after signing in or creating an account.
 
 ### Itinerary Email Notifications
 
@@ -203,6 +204,23 @@ background task, so it never delays the response or fails trip generation.
 - With Resend, `onboarding@resend.dev` only delivers to the Resend account owner;
   verify a domain at resend.com/domains and set `MAIL_FROM` to that domain to email
   real users.
+
+### Password Reset (Email OTP)
+
+The login page links to `/forgot-password`: the traveller requests a 6-digit code,
+receives it by email, and enters it with a new password.
+
+- Codes are stored hashed in `password_reset_otps`, expire after 10 minutes, allow 5
+  attempts, are invalidated when a newer code is requested, and are single-use.
+- `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` live on the Render
+  backend for local development (`EMAIL_PROVIDER=console` logs the code instead of sending mail).
+- On the deployed site, `POST /api/otp/forgot-password` is served by the Vercel function
+  in `api/otp/forgot-password.js`, which writes the OTP to Neon and delivers it through Resend.
+  The Vercel project therefore needs `DATABASE_URL`, `RESEND_API_KEY`, and optionally
+  `MAIL_FROM` / `MAIL_FROM_NAME` in its Production environment variables. Password updates
+  still go through the Render backend's `/api/auth/reset-password` endpoint.
+- Resend's `onboarding@resend.dev` sender only delivers to the Resend account owner until a
+  domain is verified — set `MAIL_FROM` to that domain to send codes to every user.
 
 ## LLM Providers
 

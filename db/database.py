@@ -70,6 +70,9 @@ def get_pool() -> ConnectionPool:
             open=True,
             timeout=15,
             max_idle=300,
+            # Neon closes idle SSL connections; validate before handing a
+            # pooled connection to a request so it can't fail spuriously.
+            check=ConnectionPool.check_connection,
             kwargs={"row_factory": dict_row, "autocommit": True, "prepare_threshold": 1},
         )
         # Without this the pool's threads are joined during interpreter
@@ -171,6 +174,17 @@ CREATE TABLE IF NOT EXISTS place_reviews_cache (
 );
 CREATE INDEX IF NOT EXISTS idx_cache_place_id ON place_reviews_cache (place_id);
 
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash   TEXT NOT NULL,
+    expires_at  TIMESTAMPTZ NOT NULL,
+    attempts    INT NOT NULL DEFAULT 0,
+    consumed_at TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_otps (user_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS email_notifications (
     id            BIGSERIAL PRIMARY KEY,
     itinerary_id  BIGINT NOT NULL UNIQUE REFERENCES itineraries(id) ON DELETE CASCADE,
@@ -268,6 +282,61 @@ def verify_credentials(email, password):
     if not verify_password(password, row["password_hash"]):
         return None, "bad_password"
     return {k: v for k, v in row.items() if k != "password_hash"}, "ok"
+
+
+# ───────────────────────── password reset (OTP) ─────────────────────────
+
+def create_password_reset_otp(user_id, code_hash, expires_at):
+    """Stores a fresh OTP for a user and invalidates any earlier unused ones."""
+    ensure_schema()
+    with _db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE password_reset_otps SET consumed_at = now() "
+                "WHERE user_id = %s AND consumed_at IS NULL",
+                (user_id,),
+            )
+            cur.execute(
+                "INSERT INTO password_reset_otps (user_id, code_hash, expires_at) "
+                "VALUES (%s, %s, %s) RETURNING id",
+                (user_id, code_hash, expires_at),
+            )
+            row = cur.fetchone()
+            return _json_safe(row)["id"] if row else None
+
+
+def get_latest_password_reset_otp(user_id):
+    """Returns the newest unconsumed OTP row with an SQL validity flag."""
+    ensure_schema()
+    return query_one(
+        "SELECT id, code_hash, attempts, (expires_at > now()) AS valid "
+        "FROM password_reset_otps "
+        "WHERE user_id = %s AND consumed_at IS NULL "
+        "ORDER BY created_at DESC LIMIT 1",
+        (user_id,),
+    )
+
+
+def increment_password_reset_attempts(otp_id):
+    execute(
+        "UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = %s",
+        (otp_id,),
+    )
+
+
+def consume_password_reset_otp(otp_id, user_id):
+    execute(
+        "UPDATE password_reset_otps SET consumed_at = now() "
+        "WHERE id = %s AND user_id = %s",
+        (otp_id, user_id),
+    )
+
+
+def update_user_password(user_id, password_hash):
+    return execute(
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (password_hash, user_id),
+    )
 
 
 # ───────────────────────── itineraries ─────────────────────────

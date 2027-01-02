@@ -65,15 +65,20 @@ export function FormError({ message }: { message: string | null }) {
 export function Field({
   label,
   hint,
+  action,
   children,
 }: {
   label: string;
   hint?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="mb-5 space-y-1.5">
-      <label className="block text-[13px] font-medium text-ink-soft">{label}</label>
+      <div className="flex items-baseline justify-between gap-3">
+        <label className="block text-[13px] font-medium text-ink-soft">{label}</label>
+        {action}
+      </div>
       {children}
       {hint && <p className="text-[12px] text-ink-muted">{hint}</p>}
     </div>

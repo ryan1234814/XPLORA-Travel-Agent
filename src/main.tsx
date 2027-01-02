@@ -7,6 +7,7 @@ import Landing from './pages/Landing'
 import App from './App.tsx'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
+import ForgotPassword from './pages/ForgotPassword'
 import AuthGate from './components/AuthGate'
 import Dashboard from './pages/Dashboard'
 import { warmBackend } from './utils/apiBase'
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/app" element={<AuthGate><App /></AuthGate>} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/dashboard" element={<AuthGate><Dashboard /></AuthGate>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

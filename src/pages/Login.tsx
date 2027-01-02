@@ -1,18 +1,28 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, LogIn, Mail, Lock } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Loader2, LogIn, Mail, Lock } from 'lucide-react';
 import AuthShell, { Field, FormError, inputClass } from '../components/AuthShell';
 import { apiError, safeNextPath, signIn, useAuth } from '../utils/auth';
 
+interface ResetNoticeState {
+  email?: string;
+  reset?: boolean;
+}
+
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const resetNotice = (location.state as ResetNoticeState | null) ?? null;
   const [searchParams] = useSearchParams();
   const next = safeNextPath(searchParams.get('next'));
   const { user } = useAuth();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(resetNotice?.email || '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    resetNotice?.reset ? 'Your password has been updated. Sign in with your new password.' : null,
+  );
 
   // Already signed in (or just signed in): land on the page they asked for.
   useEffect(() => {
@@ -24,6 +34,7 @@ export default function Login() {
     if (busy) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await signIn(email.trim(), password);
     } catch (err) {
@@ -33,6 +44,7 @@ export default function Login() {
   };
 
   const signupHref = next !== '/app' ? `/signup?next=${encodeURIComponent(next)}` : '/signup';
+  const forgotHref = next !== '/app' ? `/forgot-password?next=${encodeURIComponent(next)}` : '/forgot-password';
 
   return (
     <AuthShell
@@ -47,6 +59,15 @@ export default function Login() {
         </>
       }
     >
+      {notice && (
+        <div
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-positive/25 bg-positive/[0.06] px-3.5 py-3 text-[13px] text-ink"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
       <FormError message={error} />
       <form onSubmit={onSubmit}>
         <Field label="Email">
@@ -64,7 +85,17 @@ export default function Login() {
           </div>
         </Field>
 
-        <Field label="Password">
+        <Field
+          label="Password"
+          action={
+            <Link
+              to={forgotHref}
+              className="text-[12px] font-medium text-accent transition-colors hover:text-accent-hover"
+            >
+              Forgot password?
+            </Link>
+          }
+        >
           <div className="relative">
             <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input

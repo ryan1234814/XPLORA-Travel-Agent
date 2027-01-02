@@ -330,6 +330,13 @@ def _send_via_console(cfg: MailConfig, to_email: str, subject: str) -> None:
     )
 
 
+def _send_via_console_with_body(cfg: MailConfig, to_email: str, subject: str, text_body: str) -> None:
+    """Console transport for OTPs: logs the message so local development works."""
+    print(
+        f"[mail:console] to={to_email} subject={subject!r} from={cfg.from_email}\n{text_body}"
+    )
+
+
 def _dispatch(
     cfg: MailConfig, to_email: str, subject: str, text_body: str, html_body: str
 ) -> None:
@@ -419,4 +426,104 @@ def send_itinerary_email(
             print(f"[mail] could not record success: {db_exc}")
 
     print(f"[mail] itinerary {itinerary_id} emailed to {to_email} via {cfg.provider}")
+    return True
+
+
+# ───────────────────────── password reset OTP ─────────────────────────
+
+def build_password_reset_email(
+    user_name: Optional[str],
+    otp: str,
+    ttl_minutes: int,
+    config: Optional[MailConfig] = None,
+) -> Tuple[str, str, str]:
+    """Return ``(subject, text_body, html_body)`` for a one-time reset code."""
+    cfg = config or get_mail_config()
+    name = _clean_text(user_name or "traveller", 80)
+    safe_app = html.escape(cfg.app_name)
+    safe_name = html.escape(name)
+    subject = f"Your {cfg.app_name} password reset code"
+
+    text_body = "\n".join(
+        [
+            f"Hi {name},",
+            "",
+            f"Use this code to reset your {cfg.app_name} password:",
+            "",
+            f"    {otp}",
+            "",
+            f"The code expires in {ttl_minutes} minutes and can only be used once.",
+            "If you didn't ask to reset your password, you can ignore this email —",
+            "your password will stay the same.",
+            "",
+            f"— {cfg.app_name}",
+        ]
+    )
+
+    html_body = (
+        '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f7f4ee;'
+        "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">"
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="background:#f7f4ee;padding:28px 12px;"><tr><td align="center">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="max-width:560px;background:#fdfbf7;border-radius:14px;overflow:hidden;'
+        'border:1px solid #e1d8cb;">'
+        '<tr><td style="padding:24px 30px 0 30px;">'
+        f'<span style="color:#a8461f;font-size:13px;font-weight:600;letter-spacing:0.04em;">'
+        f"{safe_app}</span></td></tr>"
+        '<tr><td style="padding:18px 30px 0 30px;">'
+        '<h1 style="margin:0 0 12px 0;color:#1f1b16;font-size:24px;line-height:1.25;font-weight:500;">'
+        f"Hi {safe_name}, reset your password</h1>"
+        '<p style="margin:0;color:#5e554a;font-size:14px;line-height:1.6;">'
+        "Enter this code in XPLORA to choose a new password. It expires in "
+        f"{ttl_minutes} minutes and can only be used once.</p></td></tr>"
+        '<tr><td style="padding:24px 30px 0 30px;">'
+        '<div style="background:#f7f4ee;border:1px solid #e1d8cb;border-radius:10px;'
+        'padding:18px 20px;text-align:center;">'
+        '<span style="font-family:\'IBM Plex Mono\',Menlo,Consolas,monospace;color:#1f1b16;'
+        f'font-size:30px;font-weight:500;letter-spacing:0.22em;">{html.escape(otp)}</span>'
+        "</div></td></tr>"
+        '<tr><td style="padding:20px 30px 0 30px;">'
+        '<p style="margin:0;color:#74695d;font-size:12.5px;line-height:1.6;">'
+        "If you didn't ask to reset your password, you can ignore this email — your "
+        "password will stay the same. Never share this code with anyone.</p></td></tr>"
+        '<tr><td style="padding:22px 30px 26px 30px;">'
+        '<p style="margin:0;color:#74695d;font-size:12px;line-height:1.6;">'
+        f"— {safe_app}</p></td></tr>"
+        "</table></td></tr></table></body></html>"
+    )
+    return subject, text_body, html_body
+
+
+def send_password_reset_otp(
+    to_email: str,
+    user_name: Optional[str],
+    otp: str,
+) -> bool:
+    """Send a 6-digit password reset code. Never raises; returns delivery success."""
+    to_email = (to_email or "").strip()
+    if not to_email or "@" not in to_email:
+        return False
+    try:
+        cfg = get_mail_config()
+        from backend.auth import RESET_OTP_TTL_MINUTES
+
+        subject, text_body, html_body = build_password_reset_email(
+            user_name, otp, RESET_OTP_TTL_MINUTES, cfg
+        )
+    except Exception as exc:
+        print(f"[mail] could not prepare password reset email: {exc}")
+        return False
+
+    if cfg.provider == "console":
+        _send_via_console_with_body(cfg, to_email, subject, text_body)
+        return True
+
+    try:
+        _dispatch(cfg, to_email, subject, text_body, html_body)
+    except Exception as exc:
+        print(f"[mail] failed to send password reset email to {to_email}: {exc}")
+        return False
+
+    print(f"[mail] password reset code sent to {to_email} via {cfg.provider}")
     return True

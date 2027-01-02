@@ -132,6 +132,35 @@ export async function signOut(): Promise<void> {
   }
 }
 
+export async function requestPasswordReset(email: string): Promise<string> {
+  // On the deployed site the Vercel function sends the code through Resend
+  // (the Render service has no mail credentials). Local dev uses the backend,
+  // which logs the code when EMAIL_PROVIDER=console.
+  const endpoint = import.meta.env.PROD
+    ? '/api/otp/forgot-password'
+    : '/api/auth/forgot-password';
+  const { data } = await client.post(endpoint, { email });
+  return (
+    (data?.message as string | undefined) ||
+    "If an account exists for that email, we've sent a 6-digit code."
+  );
+}
+
+export async function resetPassword(input: {
+  email: string;
+  otp: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<string> {
+  const { data } = await client.post('/api/auth/reset-password', {
+    email: input.email,
+    otp: input.otp,
+    new_password: input.newPassword,
+    confirm_password: input.confirmPassword,
+  });
+  return (data?.message as string | undefined) || 'Your password has been updated.';
+}
+
 export async function fetchSavedItineraries(limit = 50): Promise<SavedItinerarySummary[]> {
   const { data } = await client.get('/api/auth/itineraries', { params: { limit } });
   return (data?.itineraries ?? []) as SavedItinerarySummary[];

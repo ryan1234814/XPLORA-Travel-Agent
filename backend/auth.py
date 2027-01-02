@@ -21,6 +21,8 @@ ALGORITHM = "HS256"
 # bcrypt only ever sees the first 72 bytes of a password.
 MAX_PASSWORD_BYTES = 72
 MIN_PASSWORD_LEN = 8
+RESET_OTP_TTL_MINUTES = 10
+RESET_OTP_MAX_ATTEMPTS = 5
 
 
 def _jwt_secret() -> bytes:

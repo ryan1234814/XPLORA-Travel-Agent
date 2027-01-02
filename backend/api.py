@@ -1,8 +1,10 @@
 import sys
 import os
+import secrets
 import time
 import uuid
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,9 +20,13 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agents.agents import LangTravelAgents, TravelPlanState
 from db.database import (
     bootstrap as db_bootstrap,
-    create_user, delete_itinerary, get_itinerary, get_place_cache, get_rating_stats,
-    get_trip_ratings, get_user_by_id, list_user_itineraries, save_itinerary,
-    save_trip_rating, set_place_cache, verify_credentials,
+    consume_password_reset_otp,
+    create_password_reset_otp,
+    create_user, delete_itinerary, get_itinerary, get_latest_password_reset_otp,
+    get_place_cache, get_rating_stats, get_trip_ratings, get_user_by_email,
+    get_user_by_id, increment_password_reset_attempts, list_user_itineraries,
+    save_itinerary, save_trip_rating, set_place_cache, update_user_password,
+    verify_credentials,
 )
 from backend import auth
 from config.api_config import get_api_status
@@ -83,16 +89,16 @@ async def health_check():
 
 # ════════════════════════ accounts & sessions ════════════════════════
 
-_dummy_hash = None
+_dummy_hash_value = None
 
 
 def _dummy_hash():
     """Hashed once so a sign-in attempt against an unknown email still costs the
     same as a real password check (no user-enumeration timing oracle)."""
-    global _dummy_hash
-    if _dummy_hash is None:
-        _dummy_hash = auth.hash_password("xplora-timing-equaliser")
-    return _dummy_hash
+    global _dummy_hash_value
+    if _dummy_hash_value is None:
+        _dummy_hash_value = auth.hash_password("xplora-timing-equaliser")
+    return _dummy_hash_value
 
 
 # Cookie is the primary transport; Bearer is accepted for API clients and tests.
@@ -215,6 +221,129 @@ async def login(req: SignInRequest, response: Response):
 async def logout(response: Response):
     response.delete_cookie(auth.COOKIE_NAME, path="/")
     return {"ok": True}
+
+
+# ─────────────────────── password reset via email OTP ───────────────────────
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=200)
+    confirm_password: Optional[str] = None
+
+
+_FORGOT_WINDOW_SECONDS = 900
+_FORGOT_MAX_REQUESTS = 5
+_FORGOT_COOLDOWN_SECONDS = 30
+_forgot_requests: Dict[str, List[float]] = defaultdict(list)
+
+_RESET_SENT_MESSAGE = (
+    "If an account exists for that email, we've sent a 6-digit code. "
+    f"It expires in {auth.RESET_OTP_TTL_MINUTES} minutes."
+)
+_RESET_BAD_CODE = "That code is incorrect or has expired."
+
+
+def _forgot_rate_limited(key: str) -> bool:
+    now = time.time()
+    hits = [t for t in _forgot_requests[key] if now - t < _FORGOT_WINDOW_SECONDS]
+    _forgot_requests[key] = hits
+    if len(hits) >= _FORGOT_MAX_REQUESTS:
+        return True
+    if hits and now - hits[-1] < _FORGOT_COOLDOWN_SECONDS:
+        return True
+    return False
+
+
+@auth_router.post("/forgot-password")
+async def forgot_password(req: ForgotPasswordRequest):
+    email_key = req.email.lower().strip()
+    if _forgot_rate_limited(email_key):
+        raise HTTPException(
+            status_code=429,
+            detail="Please wait a moment before requesting another code.",
+        )
+
+    try:
+        user = get_user_by_email(req.email)
+    except Exception as e:
+        print(f"forgot-password lookup failed: {e}")
+        raise HTTPException(status_code=503, detail="Database unavailable. Please retry.")
+
+    if user:
+        otp = f"{secrets.randbelow(1_000_000):06d}"
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            minutes=auth.RESET_OTP_TTL_MINUTES
+        )
+        try:
+            otp_id = create_password_reset_otp(
+                user["id"], auth.hash_password(otp), expires_at
+            )
+        except Exception as e:
+            print(f"forgot-password store failed: {e}")
+            raise HTTPException(status_code=503, detail="Could not create a reset code. Please retry.")
+
+        from backend.mailer import send_password_reset_otp
+
+        sent = send_password_reset_otp(
+            to_email=user["email"],
+            user_name=user.get("display_name"),
+            otp=otp,
+        )
+        if not sent:
+            if otp_id:
+                consume_password_reset_otp(otp_id, user["id"])
+            raise HTTPException(
+                status_code=503,
+                detail="We couldn't send the email right now. Please try again in a moment.",
+            )
+
+    _forgot_requests[email_key].append(time.time())
+    return {"message": _RESET_SENT_MESSAGE}
+
+
+@auth_router.post("/reset-password")
+async def reset_password(req: ResetPasswordRequest):
+    problem = auth.password_problem(req.new_password, req.confirm_password)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+
+    try:
+        user = get_user_by_email(req.email)
+        row = get_latest_password_reset_otp(user["id"]) if user else None
+    except Exception as e:
+        print(f"reset-password lookup failed: {e}")
+        raise HTTPException(status_code=503, detail="Database unavailable. Please retry.")
+
+    if (
+        not user
+        or not row
+        or not row.get("valid")
+        or int(row.get("attempts") or 0) >= auth.RESET_OTP_MAX_ATTEMPTS
+    ):
+        # Equalise timing for unknown emails / missing codes.
+        auth.verify_password(req.otp, _dummy_hash())
+        raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
+
+    if not auth.verify_password(req.otp, row["code_hash"]):
+        try:
+            increment_password_reset_attempts(row["id"])
+        except Exception as e:
+            print(f"reset-password attempt update failed: {e}")
+        raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
+
+    try:
+        consume_password_reset_otp(row["id"], user["id"])
+        update_user_password(user["id"], auth.hash_password(req.new_password))
+    except Exception as e:
+        print(f"reset-password update failed: {e}")
+        raise HTTPException(status_code=503, detail="Could not update your password. Please retry.")
+
+    return {"message": "Your password has been updated. Sign in with your new password."}
 
 
 @auth_router.get("/me")
