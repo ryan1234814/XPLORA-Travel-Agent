@@ -21,13 +21,19 @@ from agents.agents import LangTravelAgents, TravelPlanState
 from db.database import (
     bootstrap as db_bootstrap,
     consume_password_reset_otp,
+    create_journal_entry,
     create_password_reset_otp,
-    create_user, delete_itinerary, get_itinerary, get_latest_password_reset_otp,
+    create_user, delete_itinerary, delete_journal_entry, get_itinerary,
+    get_journal_entry, get_latest_password_reset_otp,
     get_place_cache, get_rating_stats, get_trip_ratings, get_user_by_email,
-    get_user_by_id, increment_password_reset_attempts, list_user_itineraries,
-    save_itinerary, save_trip_rating, set_place_cache, update_user_password,
+    get_user_by_id, increment_password_reset_attempts, list_journal_entries,
+    list_user_itineraries,
+    save_itinerary, save_trip_rating, set_place_cache, update_journal_entry,
+    update_user_password,
     verify_credentials,
 )
+from backend.compare import build_comparison
+from backend.destination_data import find_destination, list_destinations
 from backend import auth
 from config.api_config import get_api_status
 from config.mail_config import get_mail_config
@@ -928,6 +934,202 @@ async def places_batch(body: Dict[str, Any]):
     except Exception as e:
         print(f"places-batch error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+# ════════════════════ destination compare lab ════════════════════
+
+class CompareRequest(BaseModel):
+    destinations: List[str] = Field(min_length=2, max_length=3)
+    origin: Optional[str] = Field(default=None, max_length=80)
+    month: int = Field(ge=1, le=12)
+    budget_tier: str = Field(default="Premier", max_length=20)
+
+    @field_validator("destinations")
+    @classmethod
+    def _clean_destinations(cls, value: List[str]) -> List[str]:
+        cleaned = [" ".join((item or "").strip().split()) for item in value]
+        if any(not item or len(item) > 80 for item in cleaned):
+            raise ValueError("Each destination needs a name of 1-80 characters.")
+        return cleaned
+
+    @field_validator("origin")
+    @classmethod
+    def _clean_origin(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = " ".join(value.strip().split())
+        return cleaned or None
+
+    @field_validator("budget_tier")
+    @classmethod
+    def _valid_tier(cls, value: str) -> str:
+        allowed = {"Essential", "Premier", "Elite", "Legendary"}
+        if value not in allowed:
+            raise ValueError("Budget tier must be Essential, Premier, Elite or Legendary.")
+        return value
+
+
+@app.get("/api/compare-destinations/catalog")
+async def compare_catalog():
+    """Pick list for the comparison lab. No auth needed: static curated data."""
+    return {"destinations": list_destinations()}
+
+
+@app.post("/api/compare-destinations")
+async def compare_destinations_endpoint(req: CompareRequest):
+    """One structured call returns every comparable field for 2-3 destinations."""
+    try:
+        return build_comparison(
+            destinations=req.destinations,
+            month=req.month,
+            tier=req.budget_tier,
+            origin_name=req.origin,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+# ════════════════════ travel journal & passport ════════════════════
+
+class JournalEntryRequest(BaseModel):
+    destination: str = Field(min_length=1, max_length=120)
+    country: Optional[str] = Field(default=None, max_length=80)
+    start_date: Optional[str] = Field(default=None, max_length=10)
+    end_date: Optional[str] = Field(default=None, max_length=10)
+    story: Optional[str] = Field(default=None, max_length=4000)
+    highlights: List[str] = Field(default_factory=list, max_length=8)
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
+    photo_url: Optional[str] = Field(default=None, max_length=1000)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+
+    @field_validator("destination")
+    @classmethod
+    def _clean_destination(cls, value: str) -> str:
+        cleaned = " ".join((value or "").strip().split())
+        if not cleaned:
+            raise ValueError("Destination is required.")
+        return cleaned
+
+    @field_validator("country", "story", "start_date", "end_date")
+    @classmethod
+    def _clean_optional_text(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    @field_validator("highlights")
+    @classmethod
+    def _clean_highlights(cls, value: List[str]) -> List[str]:
+        cleaned = [" ".join((item or "").strip().split()) for item in value]
+        cleaned = [item for item in cleaned if item]
+        if len(cleaned) > 8:
+            raise ValueError("Add up to 8 highlights.")
+        if any(len(item) > 200 for item in cleaned):
+            raise ValueError("Each highlight must be 200 characters or fewer.")
+        return cleaned
+
+    @field_validator("photo_url")
+    @classmethod
+    def _safe_photo_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        from urllib.parse import urlparse
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("Photo URL must start with http:// or https://")
+        return cleaned
+
+    @field_validator("start_date", "end_date")
+    @classmethod
+    def _iso_date(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        try:
+            datetime.strptime(value, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("Dates must use the YYYY-MM-DD format.")
+        return value
+
+
+def _journal_payload(req: JournalEntryRequest) -> Dict[str, Any]:
+    from datetime import date as _date
+
+    start = _date.fromisoformat(req.start_date) if req.start_date else None
+    end = _date.fromisoformat(req.end_date) if req.end_date else None
+    if start and end and end < start:
+        raise HTTPException(status_code=422, detail="End date must be on or after the start date.")
+
+    lat, lng = req.lat, req.lng
+    if lat is None or lng is None:
+        found = find_destination(req.destination)
+        if found:
+            lat, lng = found["lat"], found["lng"]
+
+    return {
+        "destination": req.destination,
+        "country": req.country,
+        "start_date": start,
+        "end_date": end,
+        "story": req.story,
+        "highlights": req.highlights,
+        "rating": req.rating,
+        "photo_url": req.photo_url,
+        "lat": lat,
+        "lng": lng,
+    }
+
+
+journal_router = APIRouter(prefix="/api/journal", tags=["journal"])
+
+
+@journal_router.get("")
+async def my_journal(user: CurrentUser):
+    return {"entries": list_journal_entries(user["id"])}
+
+
+@journal_router.post("", status_code=201)
+async def add_journal_entry(req: JournalEntryRequest, user: CurrentUser):
+    try:
+        entry = create_journal_entry(user["id"], _journal_payload(req))
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"add_journal_entry failed: {e}")
+        raise HTTPException(status_code=503, detail="Could not save this memory. Please retry.")
+    if not entry:
+        raise HTTPException(status_code=503, detail="Could not save this memory. Please retry.")
+    return {"entry": entry}
+
+
+@journal_router.put("/{entry_id}")
+async def edit_journal_entry(entry_id: int, req: JournalEntryRequest, user: CurrentUser):
+    try:
+        entry = update_journal_entry(entry_id, user["id"], _journal_payload(req))
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"edit_journal_entry failed: {e}")
+        raise HTTPException(status_code=503, detail="Could not update this memory. Please retry.")
+    if not entry:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return {"entry": entry}
+
+
+@journal_router.delete("/{entry_id}")
+async def remove_journal_entry(entry_id: int, user: CurrentUser):
+    if not delete_journal_entry(entry_id, user["id"]):
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return {"ok": True}
+
+
+app.include_router(journal_router)
+
 
 
 if __name__ == "__main__":

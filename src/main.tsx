@@ -12,6 +12,8 @@ import AuthGate from './components/AuthGate'
 import Dashboard from './pages/Dashboard'
 import Phrases from './pages/Phrases'
 import Radar from './pages/Radar'
+import Compare from './pages/Compare'
+import Journal from './pages/Journal'
 import { warmBackend } from './utils/apiBase'
 import { refreshAuth } from './utils/auth'
 
@@ -31,6 +33,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/phrases" element={<Phrases />} />
         <Route path="/radar" element={<Radar />} />
+        <Route path="/compare" element={<Compare />} />
+        <Route path="/journal" element={<AuthGate><Journal /></AuthGate>} />
         <Route path="/dashboard" element={<AuthGate><Dashboard /></AuthGate>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

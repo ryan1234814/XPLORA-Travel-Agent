@@ -163,8 +163,10 @@ export default function Landing() {
     { href: '#destinations', label: 'Destinations' },
     { href: '#agents', label: 'Agents' },
     { href: '#how', label: 'How it works' },
+    { to: '/compare', label: 'Compare' },
     { to: '/radar', label: 'Radar' },
     { to: '/phrases', label: 'Phrasebook' },
+    { to: '/journal', label: 'Journal' },
   ];
 
   const activePlace = HERO_PLACES[heroIndex];
@@ -594,8 +596,10 @@ export default function Landing() {
               <a href="#destinations" className="transition-colors duration-150 hover:text-ink">Destinations</a>
               <a href="#agents" className="transition-colors duration-150 hover:text-ink">Agents</a>
               <a href="#how" className="transition-colors duration-150 hover:text-ink">How it works</a>
+              <Link to="/compare" className="transition-colors duration-150 hover:text-ink">Compare</Link>
               <Link to="/radar" className="transition-colors duration-150 hover:text-ink">Radar</Link>
               <Link to="/phrases" className="transition-colors duration-150 hover:text-ink">Phrasebook</Link>
+              <Link to="/journal" className="transition-colors duration-150 hover:text-ink">Journal</Link>
               <button type="button" onClick={() => navigate(authPath('login'))} className="transition-colors duration-150 hover:text-ink">
                 Sign in
               </button>

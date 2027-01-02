@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom';
-import { CalendarRange, Languages, Map, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarRange, Compass, Languages, Map, type LucideIcon } from 'lucide-react';
 import BrandMark from './BrandMark';
 import ThemeToggle from './ThemeToggle';
 
-type SectionKey = 'phrases' | 'radar';
+type SectionKey = 'phrases' | 'radar' | 'compare' | 'journal';
 
 const LINKS: Array<{ key: string; to: string; label: string; icon: LucideIcon }> = [
   { key: 'plan', to: '/app', label: 'Plan a trip', icon: Map },
+  { key: 'compare', to: '/compare', label: 'Compare', icon: Compass },
   { key: 'radar', to: '/radar', label: 'Radar', icon: CalendarRange },
   { key: 'phrases', to: '/phrases', label: 'Phrasebook', icon: Languages },
+  { key: 'journal', to: '/journal', label: 'Journal', icon: BookOpen },
 ];
 
 /** Sticky header shared by the standalone discovery sections. */
@@ -29,6 +31,7 @@ export default function SectionHeader({ current }: { current: SectionKey }) {
                 key={key}
                 to={to}
                 aria-current={active ? 'page' : undefined}
+                title={label}
                 className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150 ${
                   active
                     ? 'bg-raised text-ink'
@@ -36,7 +39,9 @@ export default function SectionHeader({ current }: { current: SectionKey }) {
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span className={key === 'plan' ? 'hidden lg:inline' : 'hidden sm:inline'}>{label}</span>
+                <span className={key === 'plan' || key === 'journal' ? 'hidden lg:inline' : 'hidden sm:inline'}>
+                  {label}
+                </span>
               </Link>
             );
           })}

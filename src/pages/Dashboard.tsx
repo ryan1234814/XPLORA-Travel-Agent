@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, CalendarDays, CalendarRange, Globe2, Languages, Loader2, LogOut, MapPin, Plus, Trash2,
+  ArrowRight, BookOpen, CalendarDays, CalendarRange, Compass, Globe2, Languages, Loader2, LogOut, MapPin, Plus, Trash2,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import ThemeToggle from '../components/ThemeToggle';
@@ -277,6 +277,20 @@ export default function Dashboard() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <Link
+              to="/compare"
+              className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface hover:text-ink lg:flex"
+            >
+              <Compass className="h-4 w-4" />
+              Compare
+            </Link>
+            <Link
+              to="/journal"
+              className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface hover:text-ink lg:flex"
+            >
+              <BookOpen className="h-4 w-4" />
+              Journal
+            </Link>
             <Link
               to="/radar"
               className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface hover:text-ink md:flex"

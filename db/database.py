@@ -199,6 +199,24 @@ CREATE TABLE IF NOT EXISTS email_notifications (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_email_notifications_status ON email_notifications (status);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    destination TEXT NOT NULL,
+    country     TEXT,
+    start_date  DATE,
+    end_date    DATE,
+    story       TEXT,
+    highlights  JSONB NOT NULL DEFAULT '[]'::jsonb,
+    rating      INT CHECK (rating IS NULL OR (rating BETWEEN 1 AND 5)),
+    photo_url   TEXT,
+    lat         DOUBLE PRECISION,
+    lng         DOUBLE PRECISION,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_journal_user ON journal_entries (user_id, start_date DESC, created_at DESC);
 """
 
 
@@ -638,3 +656,110 @@ def set_place_cache(query_str, data):
         print(f"set_place_cache race resolved for {query_str!r}")
     except Exception as e:
         print(f"set_place_cache error: {e}")
+
+
+# ─────────────────── travel journal / passport ───────────────────
+
+_JOURNAL_COLS = """
+    id, user_id, destination, country, start_date, end_date, story,
+    highlights, rating, photo_url, lat, lng, created_at, updated_at
+"""
+
+
+def list_journal_entries(user_id):
+    try:
+        ensure_schema()
+        return query_all(
+            f"SELECT {_JOURNAL_COLS} FROM journal_entries WHERE user_id = %s "
+            "ORDER BY start_date DESC NULLS LAST, created_at DESC",
+            (user_id,),
+        )
+    except Exception as e:
+        print(f"list_journal_entries error: {e}")
+        return []
+
+
+def get_journal_entry(entry_id, user_id):
+    try:
+        ensure_schema()
+        return query_one(
+            f"SELECT {_JOURNAL_COLS} FROM journal_entries WHERE id = %s AND user_id = %s",
+            (entry_id, user_id),
+        )
+    except Exception as e:
+        print(f"get_journal_entry error: {e}")
+        return None
+
+
+def create_journal_entry(user_id, data):
+    ensure_schema()
+    return query_one(
+        f"""
+        INSERT INTO journal_entries
+            (user_id, destination, country, start_date, end_date, story,
+             highlights, rating, photo_url, lat, lng)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        RETURNING {_JOURNAL_COLS}
+        """,
+        (
+            user_id,
+            data["destination"],
+            data.get("country"),
+            data.get("start_date"),
+            data.get("end_date"),
+            data.get("story"),
+            Jsonb(data.get("highlights") or []),
+            data.get("rating"),
+            data.get("photo_url"),
+            data.get("lat"),
+            data.get("lng"),
+        ),
+    )
+
+
+def update_journal_entry(entry_id, user_id, data):
+    ensure_schema()
+    return query_one(
+        f"""
+        UPDATE journal_entries
+           SET destination = %s,
+               country = %s,
+               start_date = %s,
+               end_date = %s,
+               story = %s,
+               highlights = %s,
+               rating = %s,
+               photo_url = %s,
+               lat = %s,
+               lng = %s,
+               updated_at = now()
+         WHERE id = %s AND user_id = %s
+        RETURNING {_JOURNAL_COLS}
+        """,
+        (
+            data["destination"],
+            data.get("country"),
+            data.get("start_date"),
+            data.get("end_date"),
+            data.get("story"),
+            Jsonb(data.get("highlights") or []),
+            data.get("rating"),
+            data.get("photo_url"),
+            data.get("lat"),
+            data.get("lng"),
+            entry_id,
+            user_id,
+        ),
+    )
+
+
+def delete_journal_entry(entry_id, user_id):
+    try:
+        affected = execute(
+            "DELETE FROM journal_entries WHERE id = %s AND user_id = %s",
+            (entry_id, user_id),
+        )
+        return affected > 0
+    except Exception as e:
+        print(f"delete_journal_entry error: {e}")
+        return False
