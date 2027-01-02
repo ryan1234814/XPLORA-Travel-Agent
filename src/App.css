@@ -232,6 +232,152 @@ select option {
   }
 }
 
+/* ---- Route maps (Leaflet, themed with the paper tokens) ---- */
+.itinerary-route-map .leaflet-tile,
+.landing-journey-map .leaflet-tile {
+  filter: saturate(0.72) contrast(0.94) brightness(0.98);
+}
+html.dark .itinerary-route-map .leaflet-tile,
+html.dark .landing-journey-map .leaflet-tile {
+  filter: saturate(0.55) contrast(0.9) brightness(0.72) sepia(0.12);
+}
+
+.itinerary-route-map .leaflet-control-zoom,
+.landing-journey-map .leaflet-control-zoom {
+  overflow: hidden;
+  border: 1px solid rgb(var(--line-rgb) / 0.18) !important;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+.itinerary-route-map .leaflet-control-zoom a,
+.landing-journey-map .leaflet-control-zoom a {
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  border-color: rgb(var(--line-rgb) / 0.1) !important;
+  background: rgb(var(--surface-rgb)) !important;
+  color: rgb(var(--ink-rgb)) !important;
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 16px;
+}
+.itinerary-route-map .leaflet-control-attribution,
+.landing-journey-map .leaflet-control-attribution {
+  background: rgb(var(--surface-rgb) / 0.85) !important;
+  color: rgb(var(--ink-muted-rgb)) !important;
+  font-size: 10px;
+}
+.itinerary-route-map .leaflet-control-attribution a,
+.landing-journey-map .leaflet-control-attribution a {
+  color: rgb(var(--ink-soft-rgb)) !important;
+}
+
+.xplora-route-marker-wrap,
+.landing-route-stop-wrap,
+.landing-route-traveller-wrap,
+.landing-route-mode-wrap {
+  background: transparent !important;
+  border: 0 !important;
+}
+.xplora-route-marker {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1.5px solid rgb(var(--line-rgb) / 0.25);
+  border-radius: 999px;
+  background: rgb(var(--surface-rgb));
+  color: rgb(var(--ink-rgb));
+  font: 500 11px/1 'IBM Plex Mono', monospace;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+}
+.xplora-route-marker-start {
+  border-color: rgb(var(--accent-rgb));
+  background: rgb(var(--accent-rgb));
+  color: var(--accent-contrast);
+}
+.itinerary-route-map .leaflet-tooltip {
+  border: 1px solid rgb(var(--line-rgb) / 0.12);
+  border-radius: 6px;
+  background: rgb(var(--surface-rgb));
+  color: rgb(var(--ink-rgb));
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.itinerary-route-map .leaflet-tooltip-top::before {
+  border-top-color: rgb(var(--surface-rgb));
+}
+
+.landing-route-stop {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid rgb(var(--line-rgb) / 0.16);
+  border-radius: 999px;
+  background: rgb(var(--surface-rgb));
+  color: rgb(var(--ink-rgb));
+  font: 500 11px/1 'Instrument Sans', sans-serif;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
+  white-space: nowrap;
+}
+.landing-route-stop b {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(var(--ink-rgb));
+  color: rgb(var(--surface-rgb));
+  font: 500 9px/1 'IBM Plex Mono', monospace;
+}
+.landing-route-stop::after {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid rgb(var(--surface-rgb));
+  border-radius: 50%;
+  background: rgb(var(--accent-rgb));
+  content: '';
+}
+.landing-route-stop-top { transform: translate(-15px, -38px); }
+.landing-route-stop-top::after { bottom: -12px; left: 16px; }
+.landing-route-stop-right { transform: translate(12px, -30px); }
+.landing-route-stop-right::after { bottom: -12px; left: 10px; }
+.landing-route-stop-bottom { transform: translate(-16px, 12px); }
+.landing-route-stop-bottom::after { top: -12px; left: 16px; }
+.landing-route-mode {
+  display: inline-block;
+  padding: 4px 7px;
+  border: 1px solid rgb(var(--line-rgb) / 0.14);
+  border-radius: 999px;
+  background: rgb(var(--surface-rgb));
+  color: rgb(var(--ink-soft-rgb));
+  font: 500 10px/1 'IBM Plex Mono', monospace;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  transform: translate(-22px, -22px);
+}
+.landing-route-traveller {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid rgb(var(--surface-rgb));
+  border-radius: 50%;
+  background: rgb(var(--accent-rgb));
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.28);
+}
+.landing-route-traveller i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent-contrast);
+}
+
 /* ---- Reduced motion ---- */
 @media (prefers-reduced-motion: reduce) {
   *,

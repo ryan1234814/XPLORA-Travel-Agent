@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import LandingJourneyMap from '../components/LandingJourneyMap';
 import ThemeToggle from '../components/ThemeToggle';
 import { useAuth } from '../utils/auth';
 
@@ -466,39 +467,37 @@ export default function Landing() {
         </section>
 
         {/* ===== Route preview ===== */}
-        <section className="border-t border-white/[0.07] px-5 py-16 sm:py-20" aria-labelledby="journey-map-title">
-          <div className="mx-auto grid max-w-wide items-center gap-9 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
-            <Reveal>
-              <p className="eyebrow mb-4">See the shape of the trip</p>
-              <h2 id="journey-map-title" className="text-display-md font-semibold text-white">
-                Your itinerary,<br />
-                <span className="text-slate-500">in motion.</span>
+        <section className="border-t border-line px-6 py-20 sm:py-28" aria-labelledby="journey-map-title">
+          <div className="mx-auto grid max-w-wide items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+            <div>
+              <h2 id="journey-map-title" className="font-display text-display-lg text-ink">
+                Your itinerary, in motion
               </h2>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-400">
-                Follow every stop, see how the journey connects, and zoom in when a route catches your eye.
+              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ink-soft">
+                Every trip comes with a connected route view: see how the stops sit on the map, follow the
+                line between them, and zoom in wherever a day catches your eye.
               </p>
-              <button
-                type="button"
-                onClick={() => navigate('/app')}
-                className="group mt-7 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-sky-300 transition-colors hover:text-sky-200"
-              >
-                Map my own journey
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </button>
-            </Reveal>
-            <Reveal delay={0.08}>
-              <div className="landing-journey-card">
-                <div className="landing-journey-map-head">
-                  <div>
-                    <p className="text-[10px] font-medium uppercase tracking-[0.15em] text-slate-500">Sample route</p>
-                    <p className="mt-1 text-[14px] font-medium text-white">London <span className="px-1 text-slate-600">→</span> Barcelona</p>
-                  </div>
-                  <span className="landing-journey-status"><i /> Route preview</span>
+              <p className="mt-4 max-w-md text-[13px] leading-relaxed text-ink-muted">
+                The preview here is a sample rail-and-ferry journey from London to Barcelona. Your own plans
+                get the same zoomable map, drawn from open map data.
+              </p>
+            </div>
+            <div className="flat-card overflow-hidden">
+              <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[12px] text-ink-muted">Sample route</span>
+                  <span className="text-[14px] font-medium text-ink">London → Barcelona</span>
                 </div>
-                <LandingJourneyMap />
-                <p className="landing-journey-caption">Drag to explore. Use the controls to zoom. Your plan gets the same connected view.</p>
+                <span className="inline-flex items-center gap-2 text-[12px] text-ink-muted">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                  Route preview
+                </span>
               </div>
-            </Reveal>
+              <LandingJourneyMap />
+              <p className="border-t border-line px-5 py-3.5 text-[12px] leading-relaxed text-ink-muted">
+                Drag to explore, and use the controls to zoom.
+              </p>
+            </div>
           </div>
         </section>
 

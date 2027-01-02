@@ -12,8 +12,8 @@ export default {
     colors: {
       transparent: "transparent",
       current: "currentColor",
-      white: "#f5f1e8",
-      black: "#10211e",
+      white: "#ffffff",
+      black: "#000000",
 
       // Warm neutral ramp
       paper: "rgb(var(--paper-rgb) / <alpha-value>)",

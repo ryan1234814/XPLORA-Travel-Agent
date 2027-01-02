@@ -1483,6 +1483,12 @@ function App() {
                   interests={selectedInterests}
                 />
 
+                <ItineraryRouteMap
+                  activities={itinerary.days?.[activeTab]?.activities || []}
+                  destination={destination}
+                  dayLabel={`Day ${itinerary.days?.[activeTab]?.day_number ?? activeTab + 1}`}
+                />
+
                 <TripRating destination={destination} origin={origin} tripTitle={itinerary.trip_title} />
 
                 {/* Concierge note */}

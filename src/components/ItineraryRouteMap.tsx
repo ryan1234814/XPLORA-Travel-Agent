@@ -9,10 +9,11 @@ function getStopNames(activities: ActivityData[], destination: string) {
   return Array.from(new Set(activities
     .map((activity) => activity.place_name || activity.location || activity.map_query || activity.title)
     .filter(Boolean)
-    .map((name) => name.includes(',') ? name : `${name}, ${destination}`),
+    .map((name) => (name.includes(',') ? name : `${name}, ${destination}`)),
   )).slice(0, 5);
 }
 
+/** An OpenStreetMap plot of the stops in the selected day, connected by road. */
 export default function ItineraryRouteMap({ activities, destination, dayLabel }: { activities: ActivityData[]; destination: string; dayLabel: string }) {
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<import('leaflet').Map | null>(null);
@@ -60,13 +61,14 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
         const icon = L.divIcon({
           className: 'xplora-route-marker-wrap',
           html: `<span class="xplora-route-marker${index === 0 ? ' xplora-route-marker-start' : ''}">${index + 1}</span>`,
-          iconSize: [32, 32], iconAnchor: [16, 16],
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
         });
-        L.marker([stop.lat, stop.lng], { icon }).addTo(instance!).bindTooltip(`<strong>${stop.name.split(',')[0]}</strong>`, { direction: 'top', offset: [0, -16] });
+        L.marker([stop.lat, stop.lng], { icon }).addTo(instance!).bindTooltip(`<strong>${stop.name.split(',')[0]}</strong>`, { direction: 'top', offset: [0, -14] });
       });
 
       const drawFallback = () => {
-        L.polyline(points, { color: '#60a5fa', weight: 3, opacity: 0.85, dashArray: '5 9', lineCap: 'round' }).addTo(instance!);
+        L.polyline(points, { color: '#a8461f', weight: 2.5, opacity: 0.8, dashArray: '4 8', lineCap: 'round' }).addTo(instance!);
         setStatus('fallback');
       };
       if (stops.length < 2) { setStatus('ready'); return; }
@@ -76,7 +78,7 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
         const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson`);
         const data = await response.json() as { routes?: Array<{ geometry?: GeoJSON.GeoJsonObject }> };
         if (!data.routes?.[0]?.geometry || cancelled) { drawFallback(); return; }
-        L.geoJSON(data.routes[0].geometry, { style: { color: '#60a5fa', weight: 4, opacity: 0.9, lineCap: 'round' } }).addTo(instance!);
+        L.geoJSON(data.routes[0].geometry, { style: { color: '#a8461f', weight: 3, opacity: 0.9, lineCap: 'round' } }).addTo(instance!);
         setStatus('ready');
       } catch { drawFallback(); }
     }
@@ -86,11 +88,23 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
   }, [names]);
 
   const label = status === 'ready' ? 'Road route' : status === 'fallback' ? 'Stop sequence' : status === 'empty' ? 'Map unavailable' : 'Locating stops';
+
   return (
-    <section className="route-map-card" aria-label={`${dayLabel} route map`}>
-      <div className="route-map-header"><div><p className="eyebrow">Route view</p><h3>{dayLabel}, mapped out.</h3></div><span className={`route-map-status ${status}`}><i />{label}</span></div>
-      <div ref={node} className="itinerary-route-map" />
-      <p className="route-map-caption">Drag to explore, use the controls to zoom, and follow your day from first stop to last.</p>
+    <section className="flat-card overflow-hidden" aria-label={`${dayLabel} route map`}>
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pb-4 pt-5 sm:px-6">
+        <div>
+          <p className="text-[12px] text-ink-muted">Route view</p>
+          <h3 className="mt-1 font-display text-[24px] leading-tight text-ink">{dayLabel}, mapped out</h3>
+        </div>
+        <span className="inline-flex items-center gap-2 text-[12px] text-ink-muted">
+          <span className={`h-1.5 w-1.5 rounded-full ${status === 'empty' ? 'bg-ink-muted' : status === 'fallback' ? 'bg-warning' : 'bg-accent'}`} />
+          {label}
+        </span>
+      </div>
+      <div ref={node} className="itinerary-route-map h-[300px] border-y border-line bg-raised sm:h-[330px]" />
+      <p className="px-5 py-3.5 text-[12px] leading-relaxed text-ink-muted sm:px-6">
+        Drag to explore and zoom in on any stop. The line follows the driving route between your day&apos;s places.
+      </p>
     </section>
   );
 }

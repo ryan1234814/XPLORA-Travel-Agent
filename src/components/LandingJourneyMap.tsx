@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { useReducedMotion } from 'framer-motion';
 
 type Point = [number, number];
 
@@ -18,15 +17,15 @@ function pointOnRoute(points: Point[], progress: number): Point {
   return [latA + (latB - latA) * local, lngA + (lngB - lngA) * local];
 }
 
-/** A real, zoomable route preview for the landing page. It uses only OSM + OSRM. */
+/** A zoomable example route from London to Barcelona, drawn from OSM + OSRM. */
 export default function LandingJourneyMap() {
   const node = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
 
   useEffect(() => {
     let cancelled = false;
     let frame = 0;
     let map: import('leaflet').Map | undefined;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     async function draw() {
       const L = await import('leaflet');
@@ -52,13 +51,23 @@ export default function LandingJourneyMap() {
       });
 
       let routePoints = basePoints;
-      const route = L.polyline(routePoints, { color: '#75b8a5', weight: 4, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      const route = L.polyline(routePoints, { color: '#a8461f', weight: 3, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(map);
       const traveller = L.marker(routePoints[0], {
-        icon: L.divIcon({ className: 'landing-route-traveller-wrap', html: '<span class="landing-route-traveller">✦</span>', iconSize: [28, 28], iconAnchor: [14, 14] }),
+        icon: L.divIcon({
+          className: 'landing-route-traveller-wrap',
+          html: '<span class="landing-route-traveller"><i></i></span>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        }),
         interactive: false,
       }).addTo(map);
       L.marker([50.05, 0.95], {
-        icon: L.divIcon({ className: 'landing-route-mode-wrap', html: '<span class="landing-route-mode">Rail + ferry</span>', iconSize: [0, 0], iconAnchor: [0, 0] }),
+        icon: L.divIcon({
+          className: 'landing-route-mode-wrap',
+          html: '<span class="landing-route-mode">Rail + ferry</span>',
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        }),
         interactive: false,
       }).addTo(map);
 
@@ -90,7 +99,7 @@ export default function LandingJourneyMap() {
       cancelAnimationFrame(frame);
       map?.remove();
     };
-  }, [reduced]);
+  }, []);
 
-  return <div ref={node} className="landing-journey-map" aria-label="Example rail journey from London to Barcelona" />;
+  return <div ref={node} className="landing-journey-map h-[320px] bg-raised sm:h-[360px]" aria-label="Example rail journey from London to Barcelona" />;
 }
