@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Compass,
@@ -12,117 +12,22 @@ import {
   X,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
-import LandingJourneyMap from '../components/LandingJourneyMap';
 import ThemeToggle from '../components/ThemeToggle';
+import Compass3D from '../components/Compass3D';
+import LandingAtlas from '../components/LandingAtlas';
+import Reveal from '../components/Reveal';
+import ContourField from '../components/ContourField';
+import StampSeal from '../components/StampSeal';
+import { DESTINATIONS, HERO_PLACES } from '../data/destinations';
+import { bearingDegrees } from '../utils/geo';
 import { useAuth } from '../utils/auth';
 
 /* ------------------------------------------------------------------ *
  * Content
  * ------------------------------------------------------------------ */
 
-type Destination = {
-  name: string;
-  country: string;
-  slug: string;
-  blurb: string;
-  credit: { author: string; license: string; href: string };
-};
-
-/** Real, openly-licensed photography (Wikimedia Commons). */
-const DESTINATIONS: Destination[] = [
-  {
-    name: 'Kyoto',
-    country: 'Japan',
-    slug: 'kyoto',
-    blurb: 'Lantern-lit lanes, temple mornings',
-    credit: { author: '663highland', license: 'CC BY 2.5', href: 'https://commons.wikimedia.org/wiki/File:150124_At_Yasakakamimachi_Kyoto_Japan01n.jpg' },
-  },
-  {
-    name: 'Santorini',
-    country: 'Greece',
-    slug: 'santorini',
-    blurb: 'Caldera sunsets and whitewashed cliffs',
-    credit: { author: 'Giles Laurent', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:1000_Three_domes_of_Oia_in_Santorini_Photo_by_Giles_Laurent.jpg' },
-  },
-  {
-    name: 'Patagonia',
-    country: 'Chile',
-    slug: 'patagonia',
-    blurb: 'Granite towers over glacial water',
-    credit: { author: 'Winky', license: 'CC BY 2.0', href: 'https://commons.wikimedia.org/wiki/File:A_view_towards_Torres_Del_Paine.jpg' },
-  },
-  {
-    name: 'Tokyo',
-    country: 'Japan',
-    slug: 'tokyo',
-    blurb: 'Neon crossings, quiet shrines',
-    credit: { author: 'David Kernan', license: 'CC BY 4.0', href: 'https://commons.wikimedia.org/wiki/File:Shibuya_Crossing,_Aerial.jpg' },
-  },
-  {
-    name: 'Petra',
-    country: 'Jordan',
-    slug: 'petra',
-    blurb: 'A rose-red city carved into rock',
-    credit: { author: 'Vyacheslav Argenberg', license: 'CC BY 4.0', href: 'https://commons.wikimedia.org/wiki/File:Al-Khazneh,_Petra,_Jordan.jpg' },
-  },
-  {
-    name: 'Amalfi',
-    country: 'Italy',
-    slug: 'amalfi',
-    blurb: 'Lemon groves above a cobalt sea',
-    credit: { author: 'Wiki.Bianco', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Amalfi_Coast_(Positano).jpg' },
-  },
-  {
-    name: 'Marrakech',
-    country: 'Morocco',
-    slug: 'marrakech',
-    blurb: 'Spice markets and courtyard riads',
-    credit: { author: 'David Broad', license: 'CC BY 3.0', href: 'https://commons.wikimedia.org/wiki/File:Medina_souk,_Marrakech,_Morocco_-_panoramio.jpg' },
-  },
-  {
-    name: 'Lisbon',
-    country: 'Portugal',
-    slug: 'lisbon',
-    blurb: 'Tiled facades and tram-lined hills',
-    credit: { author: 'Sharon Hahn Darlin', license: 'CC BY 2.0', href: 'https://commons.wikimedia.org/wiki/File:Alfama,_Lisbon,_Portugal_July_2021_-_Tram.jpg' },
-  },
-  {
-    name: 'Banff',
-    country: 'Canada',
-    slug: 'banff',
-    blurb: 'Turquoise lakes under the Rockies',
-    credit: { author: 'Chensiyuan', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:1_moraine_lake_pano_2019.jpg' },
-  },
-  {
-    name: 'Hanoi',
-    country: 'Vietnam',
-    slug: 'hanoi',
-    blurb: 'Old-quarter bustle, lakeside calm',
-    credit: { author: 'Mig Gilbert', license: 'CC BY-SA 2.0', href: 'https://commons.wikimedia.org/wiki/File:Hanoi_Old_Quarter_(40267872341).jpg' },
-  },
-  {
-    name: 'Queenstown',
-    country: 'New Zealand',
-    slug: 'queenstown',
-    blurb: 'Alpine lakes and adventure trails',
-    credit: { author: 'Bernard Spragg', license: 'CC0', href: 'https://commons.wikimedia.org/wiki/File:Lake_front_Queenstown_NZ_FZ200_(14554684996).jpg' },
-  },
-  {
-    name: 'Reykjavík',
-    country: 'Iceland',
-    slug: 'reykjavik',
-    blurb: 'Waterfalls, lava fields, northern light',
-    credit: { author: 'Diego Delso', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Cascada_Dynjandi,_Vestfir%C3%B0ir,_Islandia,_2014-08-14,_DD_136-138_HDR.JPG' },
-  },
-];
-
-/** Hero reel: five contrasting landscapes from the destinations above. */
-const HERO_SLUGS = ['kyoto', 'santorini', 'patagonia', 'tokyo', 'reykjavik'];
-const HERO_PLACES = HERO_SLUGS
-  .map((slug) => DESTINATIONS.find((d) => d.slug === slug))
-  .filter((d): d is Destination => Boolean(d));
-
 const HERO_INTERVAL_MS = 5500;
+const COMPASS_ORIGIN = { lat: 51.5072, lng: -0.1276 };
 
 const AGENTS = [
   {
@@ -194,6 +99,18 @@ export default function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroIndex, setHeroIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+
+  // Subtle reading-progress hairline along the top edge.
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Respect the OS reduced-motion setting for the place reel.
   useEffect(() => {
@@ -242,16 +159,27 @@ export default function Landing() {
   };
 
   const navLinks = [
+    { href: '#atlas', label: '3D atlas' },
     { href: '#destinations', label: 'Destinations' },
     { href: '#agents', label: 'Agents' },
     { href: '#how', label: 'How it works' },
   ];
 
   const activePlace = HERO_PLACES[heroIndex];
+  const compassHeading = useMemo(
+    () => (activePlace ? bearingDegrees(COMPASS_ORIGIN, { lat: activePlace.lat, lng: activePlace.lng }) : 0),
+    [activePlace],
+  );
+  const nextPlace = HERO_PLACES[(heroIndex + 1) % HERO_PLACES.length];
   const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
     <div className="min-h-screen bg-paper text-ink">
+      <div
+        className="scroll-progress-bar w-full"
+        style={{ transform: `scaleX(${scrollProgress})` }}
+        aria-hidden="true"
+      />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-[13px] focus:font-medium focus:text-paper"
@@ -426,84 +354,84 @@ export default function Landing() {
                 </div>
               </div>
             </div>
+
+            {activePlace && (
+              <button
+                type="button"
+                onClick={() => setHeroIndex((index) => (index + 1) % HERO_PLACES.length)}
+                className="hero-compass float-slow group absolute bottom-10 right-3 hidden w-[200px] flex-col items-center rounded-2xl border border-white/15 bg-[#14100c]/60 p-3 text-left backdrop-blur-sm transition-colors duration-200 hover:border-white/35 lg:flex xl:right-0"
+                aria-label={`3D compass pointing from London to ${activePlace.name}. Show next featured place: ${nextPlace.name}`}
+                title={`Pointing from London to ${activePlace.name} — click for ${nextPlace.name}`}
+              >
+                <div className="h-[158px] w-full transition-transform duration-500 ease-nice group-hover:-translate-y-0.5">
+                  <Compass3D heading={compassHeading} />
+                </div>
+                <div className="mt-1 w-full border-t border-white/15 pt-2.5">
+                  <p className="font-mono text-[10px] text-white/60">London → {activePlace.name}</p>
+                  <p className="mt-1 flex items-baseline justify-between gap-2 text-[12px] text-white/90">
+                    <span>Bearing {String(Math.round(compassHeading) % 360).padStart(3, '0')}°</span>
+                    <span className="text-white/55 transition-colors duration-150 group-hover:text-white/85">Next place</span>
+                  </p>
+                </div>
+              </button>
+            )}
           </div>
         </section>
 
-        {/* ===== Route preview ===== */}
-        <section className="border-t border-line px-6 py-20 sm:py-28" aria-labelledby="journey-map-title">
-          <div className="mx-auto grid max-w-wide items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-            <div>
-              <h2 id="journey-map-title" className="font-display text-display-lg text-ink">
-                Your itinerary, in motion
-              </h2>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ink-soft">
-                Every trip comes with a connected route view: see how the stops sit on the map, follow the
-                line between them, and zoom in wherever a day catches your eye.
-              </p>
-              <p className="mt-4 max-w-md text-[13px] leading-relaxed text-ink-muted">
-                The preview here is a sample rail-and-ferry journey from London to Barcelona. Your own plans
-                get the same zoomable map, drawn from open map data.
-              </p>
-            </div>
-            <div className="flat-card overflow-hidden">
-              <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-[12px] text-ink-muted">Sample route</span>
-                  <span className="text-[14px] font-medium text-ink">London → Barcelona</span>
-                </div>
-                <span className="inline-flex items-center gap-2 text-[12px] text-ink-muted">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  Route preview
-                </span>
-              </div>
-              <LandingJourneyMap />
-              <p className="border-t border-line px-5 py-3.5 text-[12px] leading-relaxed text-ink-muted">
-                Drag to explore, and use the controls to zoom.
-              </p>
-            </div>
-          </div>
-        </section>
+        <LandingAtlas
+          onPlanDestination={openDestination}
+          onStartPlanning={() => navigate(authPath('signup'))}
+        />
 
         {/* ===== Destinations ===== */}
         <section id="destinations" aria-labelledby="destinations-title" className="scroll-mt-16 border-t border-line px-6 py-20 sm:py-28">
           <div className="mx-auto max-w-wide">
-            <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
-              <h2 id="destinations-title" className="font-display text-display-lg text-ink">
-                Twelve places to start
-              </h2>
+            <Reveal className="mb-12 flex flex-wrap items-end justify-between gap-6">
+              <div>
+                <p className="mb-3 font-mono text-[12px] text-accent">Field notes · twelve places</p>
+                <h2 id="destinations-title" className="font-display text-display-lg text-ink">
+                  Twelve places to start
+                </h2>
+              </div>
               <p className="max-w-sm text-[14px] leading-relaxed text-ink-soft">
                 Sign in to open the planner with one of these pre-filled. Or type anywhere on earth.
               </p>
-            </div>
+            </Reveal>
 
             <ul className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
               {DESTINATIONS.map((d, i) => (
                 <li key={d.slug}>
-                  <button
-                    type="button"
-                    onClick={() => openDestination(d.name)}
-                    aria-label={`Plan a trip to ${d.name}, ${d.country}`}
-                    className="group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                  >
-                    <div className="aspect-[4/5] w-full overflow-hidden rounded-xl border border-line bg-raised">
-                      <img
-                        src={`/images/card/${d.slug}.webp`}
-                        alt={`${d.name}, ${d.country}`}
-                        width={720}
-                        height={900}
-                        loading={i < 4 ? 'eager' : 'lazy'}
-                        decoding="async"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="mt-3 flex items-baseline justify-between gap-3">
-                      <span className="text-[16px] font-medium text-ink transition-colors duration-150 group-hover:text-accent">
-                        {d.name}
-                      </span>
-                      <span className="text-[13px] text-ink-muted">{d.country}</span>
-                    </div>
-                    <p className="mt-1 text-[13px] leading-snug text-ink-soft">{d.blurb}</p>
-                  </button>
+                  <Reveal delay={(i % 4) * 70}>
+                    <button
+                      type="button"
+                      onClick={() => openDestination(d.name)}
+                      aria-label={`Plan a trip to ${d.name}, ${d.country}`}
+                      className="group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+                    >
+                      <div className="card-3d relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-line bg-raised group-hover:border-line-strong">
+                        <img
+                          src={`/images/card/${d.slug}.webp`}
+                          alt={`${d.name}, ${d.country}`}
+                          width={720}
+                          height={900}
+                          loading={i < 4 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-nice group-hover:scale-[1.045]"
+                        />
+                        <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#14100c]/65 px-2 py-1 font-mono text-[10px] text-white/85 backdrop-blur-[2px]">
+                          <Navigation className="h-2.5 w-2.5" aria-hidden="true" />
+                          {String(i + 1).padStart(2, '0')}
+                        </span>
+                      </div>
+                      <div className="mt-3 flex items-baseline justify-between gap-3">
+                        <span className="text-[16px] font-medium text-ink transition-colors duration-150 group-hover:text-accent">
+                          {d.name}
+                        </span>
+                        <span className="text-[13px] text-ink-muted">{d.country}</span>
+                      </div>
+                      <p className="mt-1 text-[13px] leading-snug text-ink-soft">{d.blurb}</p>
+                    </button>
+                  </Reveal>
                 </li>
               ))}
             </ul>
@@ -514,7 +442,8 @@ export default function Landing() {
         <section id="agents" aria-labelledby="agents-title" className="scroll-mt-16 border-t border-line px-6 py-20 sm:py-28">
           <div className="mx-auto max-w-wide">
             <div className="grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
-              <div className="lg:sticky lg:top-24 lg:self-start">
+              <Reveal className="lg:sticky lg:top-24 lg:self-start">
+                <p className="mb-3 font-mono text-[12px] text-accent">Six disciplines</p>
                 <h2 id="agents-title" className="font-display text-display-lg text-ink">
                   Six agents, one journey
                 </h2>
@@ -530,22 +459,24 @@ export default function Landing() {
                   Create an account
                   <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </button>
-              </div>
+              </Reveal>
 
-              <ul className="divide-y divide-line border-y border-line">
-                {AGENTS.map((a) => (
-                  <li key={a.id} className="flex gap-4 py-5">
-                    <a.Icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                        <h3 className="text-[15px] font-medium text-ink">{a.name}</h3>
-                        <p className="text-[13px] text-ink-muted">{a.role}</p>
+              <Reveal delay={90}>
+                <ul className="divide-y divide-line border-y border-line">
+                  {AGENTS.map((a) => (
+                    <li key={a.id} className="flex gap-4 py-5">
+                      <a.Icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                          <h3 className="text-[15px] font-medium text-ink">{a.name}</h3>
+                          <p className="text-[13px] text-ink-muted">{a.role}</p>
+                        </div>
+                        <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">{a.blurb}</p>
                       </div>
-                      <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">{a.blurb}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </Reveal>
             </div>
           </div>
         </section>
@@ -553,12 +484,14 @@ export default function Landing() {
         {/* ===== How it works ===== */}
         <section id="how" aria-labelledby="how-title" className="scroll-mt-16 border-t border-line px-6 py-20 sm:py-28">
           <div className="mx-auto max-w-wide">
-            <div className="mb-14 max-w-2xl">
+            <Reveal className="mb-14 max-w-2xl">
+              <p className="mb-3 font-mono text-[12px] text-accent">Field guide</p>
               <h2 id="how-title" className="font-display text-display-lg text-ink">
                 Three steps to somewhere new
               </h2>
-            </div>
+            </Reveal>
 
+            <Reveal delay={90}>
             <ol className="grid gap-10 md:grid-cols-3 md:gap-8">
               {STEPS.map((s, i) => (
                 <li key={s.title}>
@@ -576,6 +509,7 @@ export default function Landing() {
                 </li>
               ))}
             </ol>
+            </Reveal>
           </div>
         </section>
 
@@ -590,8 +524,11 @@ export default function Landing() {
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div aria-hidden="true" className="absolute inset-0 bg-[#14100c]/80" />
+          <ContourField className="text-white" opacity={0.16} />
+          <StampSeal className="pointer-events-none absolute right-10 top-1/2 hidden h-44 w-44 -translate-y-1/2 text-white/55 xl:block" />
           <div className="relative mx-auto max-w-wide px-6 py-24 sm:py-32">
-            <div className="max-w-2xl">
+            <Reveal className="max-w-2xl">
+              <p className="mb-3 font-mono text-[12px] text-white/60">Your next journey</p>
               <h2 id="cta-title" className="font-display text-display-md text-white">
                 Tell us where you&apos;re going
               </h2>
@@ -615,7 +552,7 @@ export default function Landing() {
                   Sign in
                 </button>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
       </main>
@@ -629,7 +566,8 @@ export default function Landing() {
               <span className="text-[15px] font-semibold text-ink">XPLORA</span>
               <span className="text-[13px] text-ink-muted">Day-by-day trip planner</span>
             </div>
-            <nav aria-label="Footer" className="flex items-center gap-6 text-[13px] text-ink-soft">
+            <nav aria-label="Footer" className="flex flex-wrap items-center gap-6 text-[13px] text-ink-soft">
+              <a href="#atlas" className="transition-colors duration-150 hover:text-ink">3D atlas</a>
               <a href="#destinations" className="transition-colors duration-150 hover:text-ink">Destinations</a>
               <a href="#agents" className="transition-colors duration-150 hover:text-ink">Agents</a>
               <a href="#how" className="transition-colors duration-150 hover:text-ink">How it works</a>

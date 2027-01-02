@@ -36,7 +36,8 @@
   --nav-h: 56px;
 }
 
-html.dark {
+html.dark,
+html[data-theme='dark'] {
   color-scheme: dark;
 
   --paper-rgb: 21 18 14;
@@ -58,6 +59,56 @@ html.dark {
   --positive-rgb: 74 190 120;
   --negative-rgb: 248 113 113;
   --warning-rgb: 234 179 8;
+}
+
+/* Deep Fjord — midnight sea & seafoam */
+html[data-theme='ocean'] {
+  color-scheme: dark;
+
+  --paper-rgb: 13 24 32;
+  --surface-rgb: 18 33 43;
+  --raised-rgb: 26 46 59;
+  --field-rgb: 22 40 52;
+
+  --ink-rgb: 235 243 247;
+  --ink-soft-rgb: 179 204 214;
+  --ink-muted-rgb: 136 168 182;
+
+  --line-rgb: 214 238 245;
+
+  --accent-rgb: 61 189 182;
+  --accent-hover-rgb: 94 218 211;
+  --accent-soft-rgb: 20 56 61;
+  --accent-contrast: #08181c;
+
+  --positive-rgb: 52 211 153;
+  --negative-rgb: 248 113 113;
+  --warning-rgb: 251 191 36;
+}
+
+/* Sage Atlas — botanical linen & pine */
+html[data-theme='forest'] {
+  color-scheme: light;
+
+  --paper-rgb: 241 244 239;
+  --surface-rgb: 249 251 248;
+  --raised-rgb: 229 236 226;
+  --field-rgb: 255 255 255;
+
+  --ink-rgb: 23 34 29;
+  --ink-soft-rgb: 69 89 79;
+  --ink-muted-rgb: 98 118 107;
+
+  --line-rgb: 23 34 29;
+
+  --accent-rgb: 30 107 82;
+  --accent-hover-rgb: 22 88 66;
+  --accent-soft-rgb: 219 237 228;
+  --accent-contrast: #ffffff;
+
+  --positive-rgb: 21 128 61;
+  --negative-rgb: 220 38 38;
+  --warning-rgb: 180 83 9;
 }
 
 * {
@@ -232,6 +283,201 @@ img {
   }
 }
 
+/* ===== Scroll reveal ===== */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== 3D atlas / globe ===== */
+.atlas-globe {
+  position: relative;
+  min-height: 1px;
+}
+
+.atlas-globe canvas {
+  display: block;
+  outline: none;
+}
+
+.globe-skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.globe-skeleton::before,
+.globe-skeleton::after {
+  position: absolute;
+  border-radius: 50%;
+  content: '';
+}
+
+.globe-skeleton::before {
+  width: min(62%, 300px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(238 228 211 / 0.16);
+  background: #162721;
+  box-shadow:
+    inset 0 0 0 28px rgb(238 228 211 / 0.025),
+    inset 0 0 0 1px rgb(238 228 211 / 0.08);
+}
+
+.globe-skeleton::after {
+  width: min(80%, 390px);
+  aspect-ratio: 1;
+  border: 1px dashed rgb(238 228 211 / 0.12);
+}
+
+.globe-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: rgb(238 228 211 / 0.72);
+}
+
+.globe-fallback-note {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: rgb(238 228 211 / 0.48);
+}
+
+/* ===== 3D compass ===== */
+.compass-3d canvas {
+  display: block;
+  pointer-events: none;
+}
+
+.compass-fallback {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+.compass-fallback-ring {
+  width: 58%;
+  aspect-ratio: 1;
+  border: 7px solid #bd8a54;
+  border-radius: 50%;
+  background: #f1e5d1;
+  box-shadow: 0 0 0 2px #2a2119;
+}
+
+.compass-fallback-needle {
+  position: absolute;
+  width: 4px;
+  height: 42%;
+  border-radius: 999px 999px 2px 2px;
+  background: #b54c26;
+}
+
+.hero-compass canvas {
+  pointer-events: none;
+}
+
+/* ===== Theme menu & 3D micro-animations ===== */
+@keyframes theme-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.theme-menu-pop {
+  animation: theme-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.float-slow {
+  animation: float-slow 5.5s ease-in-out infinite;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.shimmer-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent);
+  animation: shimmer-sweep 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Subtle 3D perspective lift for destination & feature cards */
+.card-3d {
+  transform-style: preserve-3d;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease;
+}
+
+.card-3d:hover {
+  transform: perspective(900px) rotateX(2.2deg) rotateY(-1.8deg) translateY(-4px);
+  box-shadow: 0 18px 34px -18px rgb(0 0 0 / 0.28);
+}
+
+/* Hairline reading progress bar */
+.scroll-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: rgb(var(--accent-rgb));
+  z-index: 60;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* Smooth theme crossfade for top-level surfaces */
+html,
+body,
+header,
+footer {
+  transition: background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ===== Reduced motion ===== */
 @media (prefers-reduced-motion: reduce) {
   .hero-slide-active {
     animation: none;
@@ -240,7 +486,18 @@ img {
   .hero-slide {
     transition-duration: 0.001ms;
   }
-  .place-caption {
+  .place-caption,
+  .theme-menu-pop,
+  .float-slow,
+  .shimmer-bar::after {
     animation: none;
+  }
+  .card-3d:hover {
+    transform: none;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }

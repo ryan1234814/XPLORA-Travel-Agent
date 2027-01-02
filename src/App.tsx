@@ -149,6 +149,11 @@ import SmartPackTracker from './components/SmartPackTracker';
 import { PlaceEnrichment } from './components/PlaceEnrichment';
 import TripRating from './components/TripRating';
 import ItineraryRouteMap from './components/ItineraryRouteMap';
+import AtlasGlobe from './components/AtlasGlobe';
+import ContourField from './components/ContourField';
+import { get3DPalette, useTheme } from './utils/theme';
+import { lookupCoordinate } from './data/destinations';
+import { formatCoordinate } from './utils/geo';
 import { generateItineraryICS, generateItineraryPDF } from './utils/export';
 
 // API Configuration
@@ -286,6 +291,72 @@ function BriefCard({ title, items, wide }: { title: string; items: string[]; wid
         <p className="mt-3 text-[13px] text-ink-muted">No details available.</p>
       )}
     </section>
+  );
+}
+
+/**
+ * The quiet state under the planner: a live 3D globe that pins the destination
+ * as soon as the typed place is in the local gazetteer.
+ */
+function PlannerEmptyState({ destination }: { destination: string }) {
+  const theme = useTheme();
+  const palette = useMemo(() => get3DPalette(theme), [theme]);
+  const place = useMemo(() => lookupCoordinate(destination), [destination]);
+  const points = useMemo(
+    () => (place ? [{ id: 'destination', name: place.name, lat: place.lat, lng: place.lng }] : []),
+    [place],
+  );
+  const focus = useMemo(
+    () => (place ? { lat: place.lat, lng: place.lng, key: `${place.name}:${place.lat}:${place.lng}` } : null),
+    [place],
+  );
+
+  return (
+    <div className="mx-auto grid min-h-[46vh] max-w-wide items-center gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[0.88fr_1.12fr] lg:gap-14">
+      <div className="max-w-lg">
+        <BrandMark className="mb-5 h-6 w-6 text-accent" />
+        <p className="font-mono text-[12px] text-accent">3D world preview</p>
+        <h2 className="mt-2 font-display text-[32px] leading-tight text-ink">
+          Start with a destination
+        </h2>
+        <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
+          Fill in the trip form above and choose <span className="font-medium text-ink">Design itinerary</span>,
+          or switch to <span className="font-medium text-ink">Ask</span> to research any place on earth.
+        </p>
+        <p className="mt-4 flex items-center gap-2 text-[13px] leading-relaxed text-ink-muted">
+          <Globe className="h-4 w-4 shrink-0" />
+          Type a place above and its pin appears on the globe.
+        </p>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-line shadow-soft" style={{ backgroundColor: palette.stageBg }}>
+        <div className="atlas-stage relative h-[290px] sm:h-[340px]">
+          <ContourField className="text-[#f2e4cd]" opacity={0.09} />
+          <div className="absolute inset-0">
+            <AtlasGlobe
+              points={points}
+              selectedPointId={place ? 'destination' : null}
+              focus={focus}
+              autoRotate={!place}
+              interactive
+              compact
+              ariaLabel={
+                place
+                  ? `3D globe with ${place.name} pinned`
+                  : '3D globe preview. Type a destination to pin it.'
+              }
+            />
+          </div>
+        </div>
+        <div
+          className="relative flex items-center justify-between gap-3 border-t border-white/10 px-4 py-3 font-mono text-[10px] text-white/65"
+          style={{ backgroundColor: palette.stageBg }}
+        >
+          <span>{place ? formatCoordinate(place.lat, place.lng) : 'Type a destination above to pin it'}</span>
+          <span className="text-white/45">{place ? place.name : 'World view'}</span>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1406,16 +1477,7 @@ function App() {
         {viewMode === 'ask' ? (
           <AskPlace />
         ) : !itinerary && !isLoading ? (
-          <div className="mx-auto flex min-h-[52vh] max-w-lg flex-col items-center justify-center px-6 py-16 text-center">
-            <BrandMark className="mb-5 h-6 w-6 text-accent" />
-            <h2 className="font-display text-[30px] leading-tight text-ink">
-              Start with a destination
-            </h2>
-            <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
-              Fill in the trip form above and choose <span className="font-medium text-ink">Design itinerary</span>,
-              or switch to <span className="font-medium text-ink">Ask</span> to research any place on earth.
-            </p>
-          </div>
+          <PlannerEmptyState destination={destination} />
         ) : isLoading ? (
           <div className="flex min-h-[52vh] flex-col items-center justify-center gap-4 py-16">
             <Loader2 className="h-5 w-5 animate-spin text-accent" />
@@ -1427,7 +1489,7 @@ function App() {
             </div>
           </div>
         ) : itinerary ? (
-          <div className="py-7">
+          <div className="content-enter py-7">
             <div className="mx-auto grid grid-cols-1 gap-10 xl:grid-cols-4 xl:gap-12">
               {/* Main column */}
               <div className="space-y-10 xl:col-span-3">

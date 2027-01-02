@@ -14,11 +14,17 @@
       // Apply the saved theme before first paint so there is no flash.
       (function () {
         try {
+          var metaColors = { light: '#f7f4ee', dark: '#15120e', ocean: '#0d1820', forest: '#f1f4ef' };
+          var darkThemes = { dark: true, ocean: true };
           var saved = localStorage.getItem('xplora-theme');
-          var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (dark) document.documentElement.classList.add('dark');
+          var theme = saved && metaColors[saved]
+            ? saved
+            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+          if (darkThemes[theme]) document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = darkThemes[theme] ? 'dark' : 'light';
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#15120e' : '#f7f4ee');
+          if (meta) meta.setAttribute('content', metaColors[theme]);
         } catch (e) {}
       })();
     </script>

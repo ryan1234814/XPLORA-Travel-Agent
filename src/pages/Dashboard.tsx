@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, CalendarDays, Loader2, LogOut, MapPin, Plus, Trash2,
+  ArrowRight, CalendarDays, Globe2, Loader2, LogOut, MapPin, Plus, Trash2,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import ThemeToggle from '../components/ThemeToggle';
+import AtlasGlobe from '../components/AtlasGlobe';
+import ContourField from '../components/ContourField';
+import Reveal from '../components/Reveal';
+import StampSeal from '../components/StampSeal';
+import { lookupCoordinate } from '../data/destinations';
+import type { GlobePoint } from '../components/globeTypes';
+import { formatCoordinate } from '../utils/geo';
+import { get3DPalette, useTheme } from '../utils/theme';
+import { geocodePlace } from '../utils/geocode';
 import {
   apiError, deleteSavedItinerary, fetchSavedItineraries, signOut, useAuth,
   type SavedItinerarySummary,
@@ -31,7 +40,7 @@ function TripCard({
   ].filter((c): c is string => !!c && String(c).trim().length > 0);
 
   return (
-    <article className="flat-card group flex flex-col p-5">
+    <article className="flat-card group flex h-full flex-col p-5 transition-[transform,border-color] duration-300 ease-nice hover:-translate-y-0.5 hover:border-line-strong">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[13px] text-ink-muted">
@@ -91,6 +100,131 @@ function TripCard({
         </button>
       </div>
     </article>
+  );
+}
+
+function DashboardAtlas({
+  trips,
+  loading,
+}: {
+  trips: SavedItinerarySummary[] | null;
+  loading: boolean;
+}) {
+  const theme = useTheme();
+  const palette = useMemo(() => get3DPalette(theme), [theme]);
+  const destinations = useMemo(
+    () => Array.from(new Set(
+      (trips ?? [])
+        .map((trip) => (trip.destination || '').trim())
+        .filter((name) => name.length > 0),
+    )),
+    [trips],
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const destinationKey = destinations.join('|');
+  const [resolved, setResolved] = useState<{ key: string; points: GlobePoint[] }>({ key: '', points: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (destinations.length === 0) return;
+
+    async function locate() {
+      const found = await Promise.all(
+        destinations.slice(0, 12).map(async (name, index): Promise<GlobePoint | null> => {
+          const local = lookupCoordinate(name);
+          if (local) {
+            return { id: `trip-place-${index}`, name: local.name, lat: local.lat, lng: local.lng };
+          }
+          const remote = await geocodePlace(name);
+          if (!remote) return null;
+          return { id: `trip-place-${index}`, name: name.split(',')[0].trim() || remote.name, lat: remote.lat, lng: remote.lng };
+        }),
+      );
+      if (cancelled) return;
+      setResolved({ key: destinationKey, points: found.filter((point): point is GlobePoint => Boolean(point)) });
+    }
+
+    void locate();
+    return () => { cancelled = true; };
+  }, [destinations, destinationKey]);
+
+  const resolving = destinations.length > 0 && resolved.key !== destinationKey;
+  const points = useMemo(
+    () => (resolved.key === destinationKey && destinations.length > 0 ? resolved.points : []),
+    [resolved, destinationKey, destinations.length],
+  );
+  const selected = points.find((point) => point.id === selectedId) ?? null;
+
+  const focus = useMemo(() => {
+    if (points.length === 0) return null;
+    const target = selected ?? points[0];
+    return { lat: target.lat, lng: target.lng, key: `${target.id}:${target.lat}:${target.lng}` };
+  }, [points, selected]);
+
+  return (
+    <section aria-labelledby="atlas-heading" className="relative mb-10 overflow-hidden rounded-2xl border border-line bg-surface">
+      <ContourField className="text-ink" opacity={0.05} />
+      <div className="relative grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
+        <div>
+          <p className="font-mono text-[12px] text-accent">3D trip atlas</p>
+          <h2 id="atlas-heading" className="mt-2.5 font-display text-display-md text-ink">
+            {points.length > 0 ? 'Your journeys, plotted on one globe' : 'A world of trips starts here'}
+          </h2>
+          <p className="mt-3 max-w-md text-[14px] leading-relaxed text-ink-soft">
+            {points.length > 0
+              ? 'Every saved destination is pinned on this rendered globe. Drag to turn it, or select a pin to read its coordinates.'
+              : 'Save your first itinerary and its destination will appear on this globe. Until then, take it for a spin.'}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <Globe2 className="h-3.5 w-3.5" />
+              {loading || resolving ? 'Locating destinations' : `${points.length} ${points.length === 1 ? 'place' : 'places'} pinned`}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+              Open map data
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-line" style={{ backgroundColor: palette.stageBg }}>
+          <div className="atlas-stage relative h-[280px] sm:h-[320px]">
+            <ContourField className="text-[#f2e4cd]" opacity={0.09} />
+            <div className="absolute inset-0">
+              <AtlasGlobe
+                points={points}
+                selectedPointId={selectedId}
+                onSelectPoint={setSelectedId}
+                focus={focus}
+                autoRotate={points.length === 0}
+                interactive
+                compact
+                ariaLabel={
+                  points.length > 0
+                    ? `3D globe with ${points.length} saved destinations pinned`
+                    : '3D globe of the world'
+                }
+              />
+            </div>
+          </div>
+          <div
+            className="relative flex items-center justify-between gap-3 border-t border-white/10 px-4 py-3 font-mono text-[10px] text-white/65"
+            style={{ backgroundColor: palette.stageBg }}
+          >
+            <span className="truncate">
+              {selected
+                ? selected.name
+                : points.length > 0
+                  ? 'Drag to turn · select a pin'
+                  : 'World view · drag to turn'}
+            </span>
+            <span className="shrink-0 text-white/45">
+              {selected ? formatCoordinate(selected.lat, selected.lng) : `${points.length} / ${destinations.length} mapped`}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -171,13 +305,16 @@ export default function Dashboard() {
       </header>
 
       <main className="mx-auto max-w-wide px-4 py-10 sm:px-6 sm:py-14">
-        <div className="mb-10 max-w-xl">
-          <h1 className="font-display text-[40px] leading-tight text-ink sm:text-[44px]">Saved trips</h1>
+        <div className="mb-8 max-w-xl">
+          <p className="font-mono text-[12px] text-accent">Your atlas</p>
+          <h1 className="mt-2 font-display text-[40px] leading-tight text-ink sm:text-[44px]">Saved trips</h1>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
             Every plan the agents generated while you were signed in lives here. Open one to pick up
             exactly where you left off.
           </p>
         </div>
+
+        <DashboardAtlas trips={trips} loading={loading} />
 
         {!loading && trips && trips.length > 0 && (
           <div className="mb-10 grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -219,29 +356,35 @@ export default function Dashboard() {
             <span className="text-[13px]">Loading your trips</span>
           </div>
         ) : !trips || trips.length === 0 ? (
-          <div className="max-w-xl rounded-2xl border border-line bg-surface p-8 sm:p-10">
-            <h2 className="text-[20px] font-medium text-ink">No saved trips yet</h2>
-            <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
-              Plan your first journey and it will be archived here automatically — day-by-day schedule,
-              costs, transport and local insights included.
-            </p>
-            <button
-              onClick={() => navigate('/app')}
-              className="btn-accent mt-6 inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-medium"
-            >
-              <Plus className="h-4 w-4" />
-              Plan your first trip
-            </button>
+          <div className="relative max-w-xl overflow-hidden rounded-2xl border border-line bg-surface p-8 sm:p-10">
+            <ContourField className="text-ink" opacity={0.07} />
+            <StampSeal className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 text-accent/20" />
+            <div className="relative">
+              <p className="font-mono text-[12px] text-accent">Empty atlas</p>
+              <h2 className="mt-2 text-[22px] font-medium text-ink">No saved trips yet</h2>
+              <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
+                Plan your first journey and it will be archived here automatically — day-by-day schedule,
+                costs, transport and local insights included.
+              </p>
+              <button
+                onClick={() => navigate('/app')}
+                className="btn-accent mt-6 inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-medium"
+              >
+                <Plus className="h-4 w-4" />
+                Plan your first trip
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {trips.map((trip) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                onOpen={(id) => navigate(`/app?trip=${id}`)}
-                onDelete={onDelete}
-              />
+            {trips.map((trip, index) => (
+              <Reveal key={trip.id} delay={(index % 3) * 70} className="h-full">
+                <TripCard
+                  trip={trip}
+                  onOpen={(id) => navigate(`/app?trip=${id}`)}
+                  onDelete={onDelete}
+                />
+              </Reveal>
             ))}
           </div>
         )}
