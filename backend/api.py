@@ -375,10 +375,31 @@ async def delete_my_itinerary(itinerary_id: int, user: CurrentUser):
 app.include_router(auth_router)
 
 
+class StopAllocation(BaseModel):
+    city: str
+    days: int = 1
+
+    @field_validator('city')
+    @classmethod
+    def city_must_not_be_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError('Each stop needs a city name.')
+        return v.strip()
+
+    @field_validator('days')
+    @classmethod
+    def days_must_be_valid(cls, v: int) -> int:
+        if v < 1 or v > 14:
+            raise ValueError('Each stop must have between 1 and 14 days.')
+        return v
+
+
 class PlanRequest(BaseModel):
     origin: Optional[str] = ""
     destination: str
     duration: int = 3
+    # Optional multi-city itinerary: [{city, days}, ...] in visit order.
+    stops: Optional[List[StopAllocation]] = None
     budget: str = "Premier"
     interests: List[str] = ["Wellness", "Gastronomy"]
     travel_dates: Optional[str] = ""
@@ -424,8 +445,20 @@ class PlanRequest(BaseModel):
     @field_validator('duration')
     @classmethod
     def duration_must_be_valid(cls, v: int) -> int:
-        if v < 1 or v > 14:
-            raise ValueError('Duration must be between 1 and 14 days.')
+        if v < 1 or v > 21:
+            raise ValueError('Duration must be between 1 and 21 days.')
+        return v
+
+    @field_validator('stops')
+    @classmethod
+    def stops_must_be_valid(cls, v: Optional[List[StopAllocation]]) -> Optional[List[StopAllocation]]:
+        if not v:
+            return v
+        if len(v) > 5:
+            raise ValueError('A trip can have up to 5 city stops.')
+        total = sum(stop.days for stop in v)
+        if total > 21:
+            raise ValueError('A multi-city trip can be up to 21 days in total.')
         return v
 
     @field_validator('group_size')
@@ -651,12 +684,32 @@ async def scrapling_search_endpoint(q: str = "", origin: str = "", destination: 
 async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks, user: OptionalUser):
     try:
         agent_system = get_agent_system()
-        
+
+        # Normalise optional multi-city stops. The first stop is the primary city;
+        # `duration` becomes the sum of all stop days.
+        if req.stops:
+            if len(req.stops) >= 2:
+                stops_payload = [{"city": stop.city, "days": stop.days} for stop in req.stops]
+                effective_duration = sum(stop["days"] for stop in stops_payload)
+            else:
+                stops_payload = [{"city": req.stops[0].city, "days": req.duration}]
+                effective_duration = req.duration
+        else:
+            stops_payload = [{"city": req.destination, "days": req.duration}]
+            effective_duration = req.duration
+        effective_destination = stops_payload[0]["city"]
+        effective_title = req.title or (
+            " → ".join(stop["city"] for stop in stops_payload)
+            if len(stops_payload) > 1
+            else f"Trip to {effective_destination}"
+        )
+
         state = TravelPlanState(
             messages=[],
             origin=req.origin,
-            destination=req.destination,
-            duration=req.duration,
+            destination=effective_destination,
+            duration=effective_duration,
+            stops=stops_payload,
             budget_range=req.budget,
             interests=req.interests,
             group_size=req.group_size,
@@ -692,7 +745,7 @@ async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks
                 has_flight = True
             if not has_flight:
                 from agents.tools.scrapling_search import scrapling_travel_search as _sts
-                sc_data = _sts(req.destination, origin=req.origin or "", travel_dates=req.travel_dates or "", interests=req.interests, budget=req.budget)
+                sc_data = _sts(effective_destination, origin=req.origin or "", travel_dates=req.travel_dates or "", interests=req.interests, budget=req.budget)
                 # Attach at top-level and into itinerary_planner for frontend
                 itinerary_data["scrapling_travel_search"] = sc_data
                 if isinstance(itin_out, dict):
@@ -707,8 +760,8 @@ async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks
         # Store in Neon Postgres, owned by the signed-in user when there is one
         itinerary_id = save_itinerary(
             req.origin, 
-            req.destination, 
-            req.duration, 
+            effective_destination, 
+            effective_duration, 
             req.budget, 
             req.interests, 
             itinerary_data,
@@ -720,7 +773,7 @@ async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks
             pace=req.pace,
             accommodation_preference=req.accommodation_preference,
             occasion=req.occasion,
-            title=req.title,
+            title=effective_title,
             user_id=(user or {}).get("id")
         )
 
@@ -738,9 +791,9 @@ async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks
                     itinerary_id=itinerary_id,
                     summary={
                         "user_id": user.get("id"),
-                        "destination": req.destination,
+                        "destination": effective_destination,
                         "origin": req.origin,
-                        "duration": req.duration,
+                        "duration": effective_duration,
                         "budget": req.budget,
                         "travel_dates": req.travel_dates,
                         "interests": req.interests,

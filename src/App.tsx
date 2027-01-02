@@ -43,6 +43,7 @@ import {
   LayoutDashboard,
   LogIn,
   Loader2,
+  Plus,
 } from 'lucide-react';
 import axios from 'axios';
 import BrandMark from './components/BrandMark';
@@ -149,8 +150,10 @@ import SmartPackTracker from './components/SmartPackTracker';
 import { PlaceEnrichment } from './components/PlaceEnrichment';
 import TripRating from './components/TripRating';
 import ItineraryRouteMap from './components/ItineraryRouteMap';
+import TripLegsGlobe from './components/TripLegsGlobe';
 import AtlasGlobe from './components/AtlasGlobe';
 import ContourField from './components/ContourField';
+import { getCurrencyForDestination } from './utils/currency';
 import { get3DPalette, useTheme } from './utils/theme';
 import { lookupCoordinate } from './data/destinations';
 import { formatCoordinate } from './utils/geo';
@@ -182,7 +185,25 @@ export interface DayData {
   day_number: number;
   day_name: string;
   theme: string;
+  city?: string;
   activities: ActivityData[];
+}
+
+export interface TripStop {
+  city: string;
+  days: number;
+}
+
+export interface TransitLeg {
+  from_city: string;
+  to_city: string;
+  mode: string;
+  duration: string;
+  cost: string;
+  distance_km?: number;
+  currency?: string;
+  currency_symbol?: string;
+  booking_tip?: string;
 }
 
 export interface ItineraryData {
@@ -192,6 +213,8 @@ export interface ItineraryData {
   price_range: string;
   concierge_note: string;
   days: DayData[];
+  stops?: TripStop[];
+  legs?: TransitLeg[];
 }
 
 export interface MobilityOption {
@@ -391,13 +414,38 @@ function App() {
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState<'itinerary' | 'ask'>('itinerary');
 
+  // Multi-city planner: the primary destination uses `duration`; extra stops
+  // carry their own day allocation. The backend adds inter-city transit legs.
+  const [extraStops, setExtraStops] = useState<TripStop[]>([]);
+  const tripStops = useMemo<TripStop[]>(() => {
+    const stops: TripStop[] = [];
+    if (destination.trim()) stops.push({ city: destination.trim(), days: duration });
+    for (const stop of extraStops) {
+      if (stop.city.trim()) stops.push({ city: stop.city.trim(), days: stop.days });
+    }
+    return stops;
+  }, [destination, duration, extraStops]);
+  const totalTripDays = useMemo(() => tripStops.reduce((sum, stop) => sum + stop.days, 0), [tripStops]);
+
+  const addExtraStop = () => {
+    setExtraStops((prev) => (prev.length >= 4 ? prev : [...prev, { city: '', days: 2 }]));
+    if (fieldErrors.stops) setFieldErrors(prev => { const n = {...prev}; delete n.stops; return n; });
+  };
+  const updateExtraStop = (index: number, patch: Partial<TripStop>) => {
+    setExtraStops((prev) => prev.map((stop, i) => (i === index ? { ...stop, ...patch } : stop)));
+    if (fieldErrors.stops) setFieldErrors(prev => { const n = {...prev}; delete n.stops; return n; });
+  };
+  const removeExtraStop = (index: number) => {
+    setExtraStops((prev) => prev.filter((_, i) => i !== index));
+  };
+
   // Guided planner: three short steps instead of one dense wall of inputs.
   const [step, setStep] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
   const [plannerOpen, setPlannerOpen] = useState(true);
   const STEP_COUNT = 3;
   const STEP_FIELDS: string[][] = [
-    ['destination', 'groupType', 'groupSize', 'duration'],
+    ['destination', 'stops', 'groupType', 'groupSize', 'duration'],
     ['interests', 'pace', 'budget', 'dietaryRequirements'],
     ['riskTolerance', 'accommodationPreference', 'languagePreference', 'occasion', 'accessibility'],
   ];
@@ -481,6 +529,7 @@ function App() {
           setLocalExpert(parsed.localExpert as LocalExpertData | null);
         }
         setDestination(stored.destination || '');
+        setExtraStops([]);
         setOrigin(stored.origin || '');
         if (stored.duration) setDuration(stored.duration);
         if (stored.budget) setBudget(stored.budget);
@@ -561,6 +610,15 @@ function App() {
     if (duration < 1 || duration > 14) {
       errors.duration = 'Duration must be between 1 and 14 days.';
     }
+    if (extraStops.some((stop) => !stop.city.trim() || stop.days < 1 || stop.days > 14)) {
+      errors.stops = 'Each added city needs a name and between 1 and 14 days.';
+    }
+    if (extraStops.filter((stop) => stop.city.trim()).length > 4) {
+      errors.stops = 'A trip can have up to 5 city stops.';
+    }
+    if (tripStops.length > 1 && totalTripDays > 21) {
+      errors.duration = 'A multi-city trip can be up to 21 days in total.';
+    }
     if (groupSize < 1 || groupSize > 12) {
       errors.groupSize = 'Group size must be between 1 and 12.';
     }
@@ -622,6 +680,11 @@ function App() {
     setFieldErrors({});
     setItinerary(null);
 
+    const effectiveDuration = tripStops.length > 1 ? totalTripDays : duration;
+    const effectiveTitle = tripStops.length > 1
+      ? tripStops.map((stop) => stop.city).join(' → ')
+      : destination ? `Trip to ${destination}` : '';
+
     try {
       let data: Record<string, unknown> | null = null;
 
@@ -629,7 +692,8 @@ function App() {
         const response = await axios.post(`${API_BASE_URL}/api/generate-itinerary`, {
           origin,
           destination,
-          duration,
+          duration: effectiveDuration,
+          stops: tripStops,
           budget,
           interests: selectedInterests,
           travel_dates: travelDates,
@@ -642,7 +706,7 @@ function App() {
           occasion: occasion,
           language_preference: languagePreference,
           risk_tolerance: riskTolerance,
-          title: destination ? `Trip to ${destination}` : ''
+          title: effectiveTitle
         }, { timeout: 180000, withCredentials: true });
 
         data = response.data;
@@ -733,6 +797,9 @@ function App() {
     return { stops, url, source };
   }, [mobility, itinerary, activeTab, destination]);
 
+  const activeDay = itinerary?.days?.[activeTab];
+  const activeDayCity = activeDay?.city?.trim() || destination;
+
   const handleReset = () => {
     setItinerary(null);
     setSavedTripTitle('');
@@ -741,6 +808,7 @@ function App() {
     setWeather(null);
     setLocalExpert(null);
     setDestination('');
+    setExtraStops([]);
     setOrigin('');
     setDuration(3);
     setBudget('Premier');
@@ -1057,6 +1125,73 @@ function App() {
                         />
                       </div>
                     </div>
+                  </div>
+
+                  <div className="rounded-xl border border-line bg-paper p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[13px] font-medium text-ink-soft">Multi-city route</p>
+                        <p className="mt-0.5 text-[12px] text-ink-muted">
+                          Add more cities and days for each. Inter-city transit legs and local currencies are added for you.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={addExtraStop}
+                        disabled={extraStops.length >= 4}
+                        className="btn-secondary inline-flex h-8 shrink-0 items-center gap-1.5 px-3 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add city
+                      </button>
+                    </div>
+                    {extraStops.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {extraStops.map((stop, index) => (
+                          <div key={index} className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-strong font-mono text-[11px] text-ink-muted">
+                              {index + 2}
+                            </span>
+                            <input
+                              type="text"
+                              value={stop.city}
+                              onChange={(e) => updateExtraStop(index, { city: e.target.value })}
+                              placeholder="e.g. Porto"
+                              aria-label={`Stop ${index + 2} city`}
+                              className="field h-10 min-w-0 flex-1 px-3 text-[14px] outline-none"
+                            />
+                            <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
+                              <input
+                                type="number"
+                                min={1}
+                                max={14}
+                                value={stop.days}
+                                onChange={(e) => updateExtraStop(index, { days: Math.max(1, Math.min(14, parseInt(e.target.value) || 1)) })}
+                                aria-label={`Days in stop ${index + 2}`}
+                                className="field h-10 w-16 px-2 text-center text-[14px] outline-none"
+                              />
+                              <span>days</span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => removeExtraStop(index)}
+                              aria-label={`Remove stop ${index + 2}`}
+                              className="btn-secondary flex h-9 w-9 shrink-0 items-center justify-center"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                        <p className="text-[12px] text-ink-muted">
+                          {tripStops.map((stop) => `${stop.city} (${stop.days}d)`).join(' → ')}
+                          {tripStops.length > 1 ? ` · ${totalTripDays} days in total` : ''}
+                        </p>
+                      </div>
+                    )}
+                    {fieldErrors.stops && (
+                      <p className="mt-2 flex items-center gap-1.5 text-[12px] text-negative">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {fieldErrors.stops}
+                      </p>
+                    )}
                   </div>
 
                   <div className="grid gap-6 sm:grid-cols-2">
@@ -1547,9 +1682,20 @@ function App() {
                   interests={selectedInterests}
                 />
 
+                {itinerary.legs && itinerary.legs.length > 0 && (
+                  <TripLegsGlobe
+                    stops={
+                      itinerary.stops && itinerary.stops.length > 0
+                        ? itinerary.stops
+                        : [{ city: destination, days: itinerary.days?.length ?? duration }]
+                    }
+                    legs={itinerary.legs}
+                  />
+                )}
+
                 <ItineraryRouteMap
                   activities={itinerary.days?.[activeTab]?.activities || []}
-                  destination={destination}
+                  destination={activeDayCity}
                   dayLabel={`Day ${itinerary.days?.[activeTab]?.day_number ?? activeTab + 1}`}
                 />
 
@@ -1588,6 +1734,15 @@ function App() {
                         {itinerary.days[activeTab]?.theme}
                       </h3>
                       <p className="mt-1.5 text-[14px] text-ink-muted">{itinerary.days[activeTab]?.day_name}</p>
+                      {itinerary.days[activeTab]?.city && (
+                        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[12px] text-ink-soft">
+                          <MapPin className="h-3 w-3 text-accent" />
+                          {itinerary.days[activeTab]?.city}
+                          <span className="font-mono text-[10px] text-ink-muted">
+                            {getCurrencyForDestination(itinerary.days[activeTab]?.city || '')[1]}
+                          </span>
+                        </p>
+                      )}
                     </div>
 
                     <div className="relative space-y-9">
@@ -1629,7 +1784,7 @@ function App() {
 
                             <div className="flex flex-wrap gap-2">
                               <a
-                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place_name ? `${act.place_name}, ${destination}` : (act.map_query || act.location))}`}
+                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place_name ? `${act.place_name}, ${activeDayCity}` : (act.map_query || act.location))}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="btn-secondary flex h-8 items-center gap-1.5 px-3 text-[13px] font-medium"
@@ -1640,7 +1795,7 @@ function App() {
                             </div>
 
                             <PlaceEnrichment
-                              query={act.place_name ? `${act.place_name}, ${destination}` : (act.map_query || act.title || act.location)}
+                              query={act.place_name ? `${act.place_name}, ${activeDayCity}` : (act.map_query || act.title || act.location)}
                               offset={activeTab * 3 + idx}
                             />
 

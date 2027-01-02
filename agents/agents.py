@@ -285,6 +285,27 @@ _CURRENCY_MAP = {
     "madrid": ("€", "EUR", "Euro"),
     "lisbon": ("€", "EUR", "Euro"),
     "portugal": ("€", "EUR", "Euro"),
+    "porto": ("€", "EUR", "Euro"),
+    "seville": ("€", "EUR", "Euro"),
+    "sevilla": ("€", "EUR", "Euro"),
+    "valencia": ("€", "EUR", "Euro"),
+    "granada": ("€", "EUR", "Euro"),
+    "faro": ("€", "EUR", "Euro"),
+    "milan": ("€", "EUR", "Euro"),
+    "naples": ("€", "EUR", "Euro"),
+    "nice": ("€", "EUR", "Euro"),
+    "lyon": ("€", "EUR", "Euro"),
+    "marseille": ("€", "EUR", "Euro"),
+    "frankfurt": ("€", "EUR", "Euro"),
+    "brussels": ("€", "EUR", "Euro"),
+    "belgium": ("€", "EUR", "Euro"),
+    "salzburg": ("€", "EUR", "Euro"),
+    "edinburgh": ("£", "GBP", "British Pound"),
+    "hiroshima": ("¥", "JPY", "Japanese Yen"),
+    "nara": ("¥", "JPY", "Japanese Yen"),
+    "fukuoka": ("¥", "JPY", "Japanese Yen"),
+    "sapporo": ("¥", "JPY", "Japanese Yen"),
+    "busan": ("₩", "KRW", "South Korean Won"),
     "athens": ("€", "EUR", "Euro"),
     "greece": ("€", "EUR", "Euro"),
     "santorini": ("€", "EUR", "Euro"),
@@ -476,6 +497,262 @@ def _get_currency_for_destination(destination: str) -> tuple:
         if key in dest_lower:
             return _CURRENCY_MAP[key]
     return ("$", "USD", "US Dollar")
+
+
+# Approximate city coordinates for inter-city distance + mode estimates.
+# Unknown cities are geocoded lazily through _city_coordinates().
+_CITY_COORDS: Dict[str, tuple] = {
+    "lisbon": (38.7223, -9.1393), "porto": (41.1579, -8.6291),
+    "seville": (37.3891, -5.9845), "madrid": (40.4168, -3.7038),
+    "barcelona": (41.3874, 2.1686), "valencia": (39.4699, -0.3763),
+    "granada": (37.1773, -3.5986), "faro": (37.0194, -7.9304),
+    "paris": (48.8566, 2.3522), "london": (51.5072, -0.1276),
+    "edinburgh": (55.9533, -3.1883), "dublin": (53.3498, -6.2603),
+    "brussels": (50.8503, 4.3517), "amsterdam": (52.3676, 4.9041),
+    "berlin": (52.52, 13.405), "munich": (48.1351, 11.582),
+    "zurich": (47.3769, 8.5417), "vienna": (48.2082, 16.3738),
+    "prague": (50.0755, 14.4378), "budapest": (47.4979, 19.0402),
+    "rome": (41.9028, 12.4964), "florence": (43.7696, 11.2558),
+    "venice": (45.4408, 12.3155), "milan": (45.4642, 9.19),
+    "amalfi": (40.634, 14.6027), "athens": (37.9838, 23.7275),
+    "santorini": (36.4618, 25.3753), "istanbul": (41.0082, 28.9784),
+    "copenhagen": (55.6761, 12.5683), "stockholm": (59.3293, 18.0686),
+    "oslo": (59.9139, 10.7522), "reykjavik": (64.1466, -21.9426),
+    "tokyo": (35.6762, 139.6503), "kyoto": (35.0116, 135.7681),
+    "osaka": (34.6937, 135.5023), "hiroshima": (34.3853, 132.4553),
+    "seoul": (37.5665, 126.978), "beijing": (39.9042, 116.4074),
+    "shanghai": (31.2304, 121.4737), "hong kong": (22.3193, 114.1694),
+    "taipei": (25.033, 121.5654), "bangkok": (13.7563, 100.5018),
+    "singapore": (1.3521, 103.8198), "bali": (-8.4095, 115.1889),
+    "kuala lumpur": (3.139, 101.6869), "hanoi": (21.0278, 105.8342),
+    "manila": (14.5995, 120.9842), "new delhi": (28.6139, 77.209),
+    "delhi": (28.6139, 77.209), "mumbai": (19.076, 72.8777),
+    "jaipur": (26.9124, 75.7873), "dubai": (25.2048, 55.2708),
+    "abu dhabi": (24.4539, 54.3773), "cairo": (30.0444, 31.2357),
+    "marrakech": (31.6295, -7.9811), "petra": (30.3285, 35.4444),
+    "cape town": (-33.9249, 18.4241), "nairobi": (-1.2921, 36.8219),
+    "new york": (40.7128, -74.006), "boston": (42.3601, -71.0589),
+    "chicago": (41.8781, -87.6298), "los angeles": (34.0522, -118.2437),
+    "san francisco": (37.7749, -122.4194), "toronto": (43.6532, -79.3832),
+    "vancouver": (49.2827, -123.1207), "banff": (51.1784, -115.5708),
+    "mexico city": (19.4326, -99.1332), "lima": (-12.0464, -77.0428),
+    "cusco": (-13.5319, -71.9675), "buenos aires": (-34.6037, -58.3816),
+    "rio de janeiro": (-22.9068, -43.1729), "santiago": (-33.4489, -70.6693),
+    "sydney": (-33.8688, 151.2093), "melbourne": (-37.8136, 144.9631),
+    "auckland": (-36.8509, 174.7645), "queenstown": (-45.0312, 168.6626),
+    "patagonia": (-50.9423, -73.4068),
+}
+_GEOCODE_CACHE: Dict[str, Optional[tuple]] = {}
+
+
+def _stops_for_state(state: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Normalise the trip stops from the graph state."""
+    raw = state.get('stops') or []
+    stops: List[Dict[str, Any]] = []
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, dict):
+            city = str(item.get('city', '')).strip()
+            try:
+                days = int(item.get('days', 1))
+            except (TypeError, ValueError):
+                days = 1
+            if city and days > 0:
+                stops.append({'city': city, 'days': days})
+        elif isinstance(item, str) and item.strip():
+            stops.append({'city': item.strip(), 'days': 1})
+    if not stops:
+        destination = str(state.get('destination', '')).strip()
+        try:
+            duration = int(state.get('duration', 3) or 3)
+        except (TypeError, ValueError):
+            duration = 3
+        stops = [{'city': destination, 'days': duration}] if destination else []
+    return stops
+
+
+def _city_coordinates(city: str) -> Optional[tuple]:
+    """(lat, lng) for a city: static table first, Nominatim second."""
+    key = city.strip().lower()
+    if not key:
+        return None
+    for part in [key] + [p.strip() for p in key.split(',')]:
+        if part in _CITY_COORDS:
+            return _CITY_COORDS[part]
+    if key in _GEOCODE_CACHE:
+        return _GEOCODE_CACHE[key]
+    try:
+        from agents.tools.travel import geocode_place
+        result = geocode_place(city)
+        coords = (float(result['lat']), float(result['lng'])) if result.get('lat') and result.get('lng') else None
+    except Exception:
+        coords = None
+    _GEOCODE_CACHE[key] = coords
+    return coords
+
+
+def _haversine_km(a: tuple, b: tuple) -> float:
+    import math
+    lat1, lng1 = map(math.radians, a)
+    lat2, lng2 = map(math.radians, b)
+    dlat = lat2 - lat1
+    dlng = lng2 - lng1
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2
+    return 2 * 6371 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def _format_hours(hours: float) -> str:
+    if hours < 1:
+        return f"{max(10, round(hours * 60))} min"
+    if abs(hours - round(hours)) < 0.15:
+        return f"{round(hours)} h"
+    return f"{hours:.1f} h"
+
+
+def _inter_city_leg(from_city: str, to_city: str, distance_km: Optional[float], budget_tier: str) -> Dict[str, Any]:
+    """Default transit leg used when the LLM did not provide one, or as fields to merge."""
+    tier = budget_tier if budget_tier in ('Essential', 'Premier', 'Elite', 'Legendary') else 'Premier'
+    tier_mult = {'Essential': 0.7, 'Premier': 1.0, 'Elite': 1.8, 'Legendary': 3.2}[tier]
+    if distance_km is None:
+        mode = 'train'
+        duration = 'Half a day'
+        usd = 25 * tier_mult
+    else:
+        if distance_km < 180:
+            mode = 'bus' if tier == 'Essential' else 'train'
+        elif distance_km < 900:
+            mode = 'train'
+        else:
+            mode = 'flight'
+        if mode == 'flight':
+            duration = _format_hours(1.0 + distance_km / 850 + 2.0)
+            usd = max(60.0, distance_km * 0.11) * tier_mult
+        elif mode == 'train':
+            duration = _format_hours(distance_km / 110 + 0.5)
+            usd = max(10.0, distance_km * {'Essential': 0.07, 'Premier': 0.12, 'Elite': 0.2, 'Legendary': 0.35}[tier])
+        else:
+            duration = _format_hours(distance_km / 70 + 0.5)
+            usd = max(6.0, distance_km * {'Essential': 0.04, 'Premier': 0.07, 'Elite': 0.12, 'Legendary': 0.2}[tier])
+
+    symbol, code, _ = _get_currency_for_destination(to_city)
+    local = round(usd * _USD_TO_LOCAL_APPROX.get(code, 1.0))
+    tips = {
+        'flight': 'Book 4-8 weeks ahead for the best fare; compare the nearest regional airports.',
+        'train': 'Reserve a seat in advance and arrive 15 minutes before departure.',
+        'bus': 'Buy the ticket at the station or operator app and keep luggage light.',
+    }
+    return {
+        'from_city': from_city,
+        'to_city': to_city,
+        'mode': mode,
+        'duration': duration,
+        'distance_km': round(distance_km) if distance_km is not None else None,
+        'cost': f"{symbol}{local:,}",
+        'currency': code,
+        'currency_symbol': symbol,
+        'booking_tip': tips[mode],
+    }
+
+
+def _build_inter_city_legs(stops: List[Dict[str, Any]], budget_tier: str) -> List[Dict[str, Any]]:
+    """One transit leg for each consecutive pair of stops, in local currency."""
+    legs: List[Dict[str, Any]] = []
+    for first, second in zip(stops, stops[1:]):
+        from_city, to_city = first['city'], second['city']
+        coords_a = _city_coordinates(from_city)
+        coords_b = _city_coordinates(to_city)
+        distance = _haversine_km(coords_a, coords_b) if coords_a and coords_b else None
+        legs.append(_inter_city_leg(from_city, to_city, distance, budget_tier))
+    return legs
+
+
+def _normalise_leg_mode(mode: Any) -> Optional[str]:
+    value = str(mode or '').lower()
+    if any(word in value for word in ('flight', 'fly', 'air')):
+        return 'flight'
+    if any(word in value for word in ('train', 'rail')):
+        return 'train'
+    if any(word in value for word in ('bus', 'coach')):
+        return 'bus'
+    return None
+
+
+def _merge_inter_city_legs(existing: Any, stops: List[Dict[str, Any]], budget_tier: str) -> List[Dict[str, Any]]:
+    """Keep LLM-provided leg details, but guarantee one leg per pair, with the
+    arrival city's local currency on every leg."""
+    if len(stops) < 2:
+        return []
+    defaults = _build_inter_city_legs(stops, budget_tier)
+    provided = existing if isinstance(existing, list) else []
+    merged: List[Dict[str, Any]] = []
+    for index, fallback in enumerate(defaults):
+        source = next(
+            (leg for leg in provided if isinstance(leg, dict)
+             and str(leg.get('from_city', '')).strip().lower() == fallback['from_city'].lower()
+             and str(leg.get('to_city', '')).strip().lower() == fallback['to_city'].lower()),
+            None,
+        )
+        if source is None and index < len(provided) and isinstance(provided[index], dict):
+            source = provided[index]
+        leg = dict(fallback)
+        if source:
+            mode = _normalise_leg_mode(source.get('mode'))
+            if mode:
+                leg['mode'] = mode
+            for key in ('duration', 'booking_tip'):
+                if source.get(key) and str(source[key]).strip():
+                    leg[key] = str(source[key]).strip()
+            cost = str(source.get('cost') or '').strip()
+            if cost:
+                leg['cost'] = cost
+            distance = source.get('distance_km')
+            if isinstance(distance, (int, float)) and distance > 0:
+                leg['distance_km'] = round(distance)
+        symbol, code, _ = _get_currency_for_destination(fallback['to_city'])
+        leg['currency'] = code
+        leg['currency_symbol'] = symbol
+        # The arrival city's currency wins. If the LLM priced the leg in USD
+        # for a non-USD city, use the local estimate instead.
+        if code != 'USD' and ('$' in leg['cost'] or 'USD' in leg['cost']):
+            leg['cost'] = fallback['cost']
+        merged.append(leg)
+    return merged
+
+
+def _merge_itinerary_stops_and_legs(parsed: Dict[str, Any], stops: List[Dict[str, Any]], budget_tier: str) -> Dict[str, Any]:
+    """Attach stop allocations, per-leg currencies and day->city mapping."""
+    if not isinstance(parsed, dict):
+        return parsed
+    parsed['stops'] = [{'city': stop['city'], 'days': stop['days']} for stop in stops]
+    parsed['legs'] = _merge_inter_city_legs(parsed.get('legs'), stops, budget_tier)
+    days = sorted(
+        [day for day in parsed.get('days', []) if isinstance(day, dict)],
+        key=lambda day: day.get('day_number', 0) if isinstance(day.get('day_number'), int) else 0,
+    )
+    day_index = 0
+    for stop in stops:
+        for _ in range(stop['days']):
+            if day_index < len(days):
+                days[day_index]['city'] = stop['city']
+                day_index += 1
+    while day_index < len(days):
+        days[day_index]['city'] = stops[-1]['city'] if stops else ''
+        day_index += 1
+    return parsed
+
+
+def _multi_stop_fallback_days(stops: List[Dict[str, Any]], interests: List[str]) -> List[Dict[str, Any]]:
+    """Template days across several cities, with continuous day numbers."""
+    days: List[Dict[str, Any]] = []
+    day_number = 1
+    for stop in stops:
+        local_days = _build_fallback_itinerary_days(stop['city'], list(range(1, stop['days'] + 1)), interests)
+        for day in local_days:
+            day['day_number'] = day_number
+            day['day_name'] = f"Day {day_number}"
+            day['city'] = stop['city']
+            day_number += 1
+            days.append(day)
+    return days
 
 
 def _format_price_range(destination: str, budget_tier: str, duration: int) -> str:
@@ -936,6 +1213,17 @@ def _summarize_mobility_for_itinerary(mobility_output: Any) -> str:
         if isinstance(groupings, list) and groupings:
             lines.append("  area groupings: " + '; '.join(str(g) for g in groupings[:6]))
 
+    legs = mobility_output.get('inter_city_legs')
+    if isinstance(legs, list) and legs:
+        lines.append("INTER-CITY TRANSIT LEGS (keep the itinerary legs identical to these):")
+        for leg in legs[:6]:
+            if isinstance(leg, dict):
+                lines.append(
+                    f"  {leg.get('from_city', '?')} -> {leg.get('to_city', '?')}: {leg.get('mode', 'transit')}, "
+                    f"{leg.get('duration', '')}, {leg.get('cost', '')} {leg.get('currency', '')}, "
+                    f"{leg.get('distance_km', '?')} km"
+                )
+
     return '\n'.join(lines) if lines else "No detailed mobility data available; keep transport choices practical and budget-consistent."
 
 
@@ -1083,6 +1371,7 @@ class TravelPlanState(TypedDict):
     origin:str
     destination:str
     duration:int
+    stops:List[Dict[str,Any]]
     budget_range:str
     interests:List[str] 
     group_size:int
@@ -1765,6 +2054,19 @@ Otherwise, provide your budget analysis and recommendations.
         accessibility = ', '.join(state.get('accessibility', [])) or 'None'
         accommodation = state.get('accommodation_preference', 'No preference')
         pace = state.get('pace', 'Moderate')
+        stops = _stops_for_state(state)
+        multi_city = len(stops) > 1
+        stops_summary = ' → '.join(f"{stop['city']} ({stop['days']} days)" for stop in stops)
+        multi_city_prompt = ''
+        if multi_city:
+            multi_city_prompt = f"""
+MULTI-CITY ROUTE (CRITICAL):
+- The traveller visits these cities in order: {stops_summary}.
+- Add a top-level "inter_city_legs" array with exactly {len(stops) - 1} entries, one for each consecutive city pair.
+- Each leg: {{"from_city": string, "to_city": string, "mode": "train"|"flight"|"bus", "duration": string, "distance_km": number, "cost": string, "currency": string, "currency_symbol": string, "booking_tip": string}}.
+- Price each leg in the ARRIVAL city's local currency and set currency/currency_symbol to that arrival city's currency.
+- Prefer trains for short and medium distances (under about 800 km), flights for longer distances, and buses for short budget legs.
+"""
 
         system_prompt = f"""You are the Transport & Mobility Agent.
 
@@ -1776,6 +2078,7 @@ details so the panel never falls back to placeholder text.
 Trip context:
 - Origin (if provided): {origin}
 - Destination: {destination}
+- Route: {stops_summary}
 - Duration: {state.get('duration')} days
 - Group size: {state.get('group_size')}
 - Group type: {group_type}
@@ -1804,7 +2107,7 @@ SECTION CONTENT REQUIREMENTS (CRITICAL — the UI renders these exact fields):
 - "local_transport" (Urban Mobility Protocol): "options" MUST contain 2-4 entries {{ "mode": string, "why": string }} and "comparison_tips" MUST contain 3-5 practical tips (passes, apps, etiquette).
 - "route_optimization" (Coordinated Logic): "strategy" MUST be a 1-3 sentence, destination-specific routing strategy (never empty, never generic).
 Every "notes" field must carry at least one destination-specific fact.
-
+{multi_city_prompt}
 Use the search results above to populate real, specific transport details. If search results are sparse, supplement with your knowledge.
 
 IMPORTANT: Return STRICT JSON with this schema (no markdown):
@@ -1848,7 +2151,8 @@ IMPORTANT: Return STRICT JSON with this schema (no markdown):
     "suggested_area_groupings": [string],
     "sample_day_route_stops": [string],
     "google_maps_directions_url": string
-  }}
+  }},
+  "inter_city_legs": [{{ "from_city": string, "to_city": string, "mode": string, "duration": string, "distance_km": number, "cost": string, "currency": string, "currency_symbol": string, "booking_tip": string }}]
 }}"""
 
         messages = [SystemMessage(content=system_prompt)]
@@ -1862,6 +2166,7 @@ IMPORTANT: Return STRICT JSON with this schema (no markdown):
         if 'LLM_UNAVAILABLE' in response_text:
             print(f"[FALLBACK] LLM unavailable for transport_mobility, using search data...")
             fallback_data = _build_fallback_transport(destination, origin, state.get('duration', 3), state.get('budget_range', 'Premier'))
+            fallback_data['inter_city_legs'] = _merge_inter_city_legs([], stops, state.get('budget_range', 'Premier'))
             agent_outputs = state.get("agent_outputs", {})
             agent_outputs["transport_mobility"] = {
                 "response": json.dumps(fallback_data),
@@ -1878,6 +2183,13 @@ IMPORTANT: Return STRICT JSON with this schema (no markdown):
 
         parsed = _try_parse_json(response_text)
         output_data = parsed if isinstance(parsed, dict) else {"raw": response_text}
+
+        # Multi-city: guarantee one inter-city leg per consecutive pair, priced
+        # in the arrival city's local currency.
+        if isinstance(output_data, dict):
+            output_data['inter_city_legs'] = _merge_inter_city_legs(
+                output_data.get('inter_city_legs'), stops, state.get('budget_range', 'Premier')
+            )
 
         # Enrich with Scrapling flight booking links & travel sources (FAST, always available)
         try:
@@ -2045,7 +2357,42 @@ Provide realistic, contemporary local insights. In 'colors', include evocative n
         occasion = state.get('occasion', '')
         language_pref = state.get('language_preference', 'English only')
         risk_tolerance = state.get('risk_tolerance', 'Balanced')
-        
+
+        stops = _stops_for_state(state)
+        multi_city = len(stops) > 1
+        stops_summary = ' → '.join(f"{stop['city']} ({stop['days']} days)" for stop in stops)
+        multi_city_block = ''
+        schema_extras = ''
+        currency_rule = (
+            f"CURRENCY: The destination is {destination}. Use {local_currency_name} ({local_currency_symbol}) "
+            f"for ALL prices, costs, and price_range in the JSON. Do NOT use USD ($)."
+        )
+        if multi_city:
+            allocation_lines = []
+            currency_bits = []
+            day_cursor = 1
+            for stop in stops:
+                end_day = day_cursor + stop['days'] - 1
+                day_range = f"Day {day_cursor}" if stop['days'] == 1 else f"Days {day_cursor}-{end_day}"
+                allocation_lines.append(f"  - {day_range}: {stop['city']} ({stop['days']} day{'s' if stop['days'] != 1 else ''})")
+                symbol_c, code_c, name_c = _get_currency_for_destination(stop['city'])
+                currency_bits.append(f"{stop['city']}: {name_c} ({symbol_c} {code_c})")
+                day_cursor = end_day + 1
+            multi_city_block = f"""
+MULTI-CITY TRIP (CRITICAL):
+- The route is: {stops_summary}. Total: {duration} days.
+- Exact day allocations (do not change the order):
+{chr(10).join(allocation_lines)}
+- Every day object MUST include "city" set to that day's city. Every activity of that day must be a real place in that city; "location" and "map_query" use that day's city.
+- Use each day's city local currency: {'; '.join(currency_bits)}. Never use USD ($) unless the city uses USD.
+- Add a top-level "stops" array: [{{"city": string, "days": int}}] in visit order.
+- Add a top-level "legs" array with exactly {len(stops) - 1} entries, one per consecutive city pair: {{"from_city": string, "to_city": string, "mode": "train"|"flight"|"bus", "duration": string, "distance_km": number, "cost": string, "currency": string, "currency_symbol": string, "booking_tip": string}}. Price each leg in the ARRIVAL city's local currency and set currency/currency_symbol to that arrival city's currency. Prefer trains under about 800 km, flights for longer distances, and buses for short budget legs.
+"""
+            currency_rule = f"CURRENCY: Multi-city trip. Use each day's city local currency: {'; '.join(currency_bits)}. Never use USD ($) unless the city uses USD."
+            schema_extras = ''',
+  "stops": [{"city": string, "days": int}],
+  "legs": [{"from_city": string, "to_city": string, "mode": string, "duration": string, "distance_km": number, "cost": string, "currency": string, "currency_symbol": string, "booking_tip": string}]'''
+
         pace_guidance = {
             'Relaxed': '1-2 activities per day with long breaks and downtime',
             'Moderate': '2-3 activities per day with balanced schedule',
@@ -2086,8 +2433,8 @@ REQUIREMENTS:
 - Occasion: {occasion or 'None'}
 - Language: {language_pref}
 - Exploration style: {risk_tolerance}
-
-CURRENCY: The destination is {destination}. Use {local_currency_name} ({local_currency_symbol}) for ALL prices, costs, and price_range in the JSON. Do NOT use USD ($).
+{multi_city_block}
+{currency_rule}
 
 BUDGET COST RULES (MUST FOLLOW — per person costs):
 {budget_cost_guide}
@@ -2111,7 +2458,7 @@ JSON FORMAT:
   "overview": "Brief trip description",
   "sustainability_score": 75,
   "price_range": "{local_price_range}",
-  "concierge_note": "Welcome message",
+  "concierge_note": "Welcome message"{schema_extras},
   "days": [
     {{
       "day_number": 1,
@@ -2156,6 +2503,11 @@ Generate the JSON for {destination} now:"""
                 state.get('dietary_requirements', []), state.get('accessibility', []),
                 accommodation, occasion
             )
+            if multi_city:
+                parsed['days'] = _multi_stop_fallback_days(stops, state.get('interests', []))
+                parsed['trip_title'] = ' → '.join(stop['city'] for stop in stops)
+                parsed['overview'] = f"A {duration}-day multi-city journey through {', '.join(stop['city'] for stop in stops)}."
+            parsed = _merge_itinerary_stops_and_legs(parsed, stops, budget_tier)
             agent_outputs = state.get("agent_outputs", {})
             agent_outputs["itinerary_planner"] = {
                 "response": json.dumps(parsed),
@@ -2289,9 +2641,17 @@ Use real, specific venue names in {destination} that do NOT repeat these already
             # Real, named places so even this last-resort path shows venues the traveller
             # can actually find — and that resolve to their own photographs.
             # Full requested duration: no 3-day cap.
-            parsed["days"] = _build_fallback_itinerary_days(
-                destination, list(range(1, duration + 1)), state.get('interests', [])
-            )
+            if multi_city:
+                parsed["days"] = _multi_stop_fallback_days(stops, state.get('interests', []))
+            else:
+                parsed["days"] = _build_fallback_itinerary_days(
+                    destination, list(range(1, duration + 1)), state.get('interests', [])
+                )
+
+        # Multi-city: attach stop allocations, per-leg local currencies and the
+        # city label for each day, whichever path produced the days.
+        if isinstance(parsed, dict):
+            parsed = _merge_itinerary_stops_and_legs(parsed, stops, budget_tier)
 
         # Enrich itinerary with Scrapling FAST travel + flight booking data (parallel, ~1s)
         try:

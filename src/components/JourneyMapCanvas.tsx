@@ -18,6 +18,8 @@ export type JourneyMapCanvasProps = {
   waypoints: MapWaypoint[];
   selectedWaypoint?: number | null;
   onSelectWaypoint?: (index: number) => void;
+  /** Smoothly fly the camera to this waypoint (used by Journey Replay). */
+  focusWaypoint?: number | null;
   autoRotate?: boolean;
   reduceMotion?: boolean;
   seed?: string;
@@ -186,20 +188,36 @@ function CameraRig({
   reduceMotion,
   resetNonce,
   zoom,
+  focusTarget,
 }: {
   autoRotate: boolean;
   reduceMotion: boolean;
   resetNonce: number;
   zoom: ZoomCommand;
+  focusTarget: THREE.Vector3 | null;
 }) {
   const { camera, gl } = useThree();
   const desired = useRef({ theta: 0.72, phi: 0.88, radius: 7.4 });
   const current = useRef({ theta: 0.72, phi: 0.88, radius: 7.4 });
+  const desiredTarget = useRef(new THREE.Vector3(0, -0.02, 0));
+  const currentTarget = useRef(new THREE.Vector3(0, -0.02, 0));
   const drag = useRef({ active: false, x: 0, y: 0 });
 
   useEffect(() => {
     desired.current = { theta: 0.72, phi: 0.88, radius: 7.4 };
+    desiredTarget.current.set(0, -0.02, 0);
   }, [resetNonce]);
+
+  // Journey Replay: glide the orbit centre and zoom to the active stop.
+  useEffect(() => {
+    if (focusTarget) {
+      desiredTarget.current.copy(focusTarget).add(new THREE.Vector3(0, 0.22, 0));
+      desired.current.phi = 0.96;
+      desired.current.radius = Math.min(desired.current.radius, 5.9);
+    } else {
+      desiredTarget.current.set(0, -0.02, 0);
+    }
+  }, [focusTarget]);
 
   useEffect(() => {
     if (!zoom.nonce) return;
@@ -257,14 +275,18 @@ function CameraRig({
     current.current.theta = THREE.MathUtils.damp(current.current.theta, desired.current.theta, 7, step);
     current.current.phi = THREE.MathUtils.damp(current.current.phi, desired.current.phi, 7, step);
     current.current.radius = THREE.MathUtils.damp(current.current.radius, desired.current.radius, 7, step);
+    currentTarget.current.x = THREE.MathUtils.damp(currentTarget.current.x, desiredTarget.current.x, 4.2, step);
+    currentTarget.current.y = THREE.MathUtils.damp(currentTarget.current.y, desiredTarget.current.y, 4.2, step);
+    currentTarget.current.z = THREE.MathUtils.damp(currentTarget.current.z, desiredTarget.current.z, 4.2, step);
 
     const { theta, phi, radius } = current.current;
+    // Orbit the look-at point: the camera flies smoothly from stop to stop.
     camera.position.set(
-      radius * Math.sin(phi) * Math.sin(theta),
-      radius * Math.cos(phi),
-      radius * Math.sin(phi) * Math.cos(theta),
+      currentTarget.current.x + radius * Math.sin(phi) * Math.sin(theta),
+      currentTarget.current.y + radius * Math.cos(phi),
+      currentTarget.current.z + radius * Math.sin(phi) * Math.cos(theta),
     );
-    camera.lookAt(0, -0.02, 0);
+    camera.lookAt(currentTarget.current);
   });
 
   return null;
@@ -287,6 +309,12 @@ function Scene(props: JourneyMapCanvasProps & { resetNonce: number; zoom: ZoomCo
     [seedText, waypoints],
   );
   const positions = useMemo(() => layoutWaypoints(waypoints), [waypoints]);
+  const focusIndex = props.focusWaypoint;
+  const focusTarget = useMemo(() => {
+    if (focusIndex == null || !positions[focusIndex]) return null;
+    const point = positions[focusIndex];
+    return new THREE.Vector3(point.x, terrainHeight(point.x, point.z, seed), point.z);
+  }, [focusIndex, positions, seed]);
 
   return (
     <>
@@ -309,7 +337,7 @@ function Scene(props: JourneyMapCanvasProps & { resetNonce: number; zoom: ZoomCo
           onSelect={onSelectWaypoint}
         />
       ))}
-      <CameraRig autoRotate={autoRotate} reduceMotion={reduceMotion} resetNonce={resetNonce} zoom={zoom} />
+      <CameraRig autoRotate={autoRotate} reduceMotion={reduceMotion} resetNonce={resetNonce} zoom={zoom} focusTarget={focusTarget} />
     </>
   );
 }

@@ -1,23 +1,45 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Globe2, Map as MapIcon, Mountain, MousePointer2 } from 'lucide-react';
+import { Globe2, Map as MapIcon, Mountain, MousePointer2, Play, Square } from 'lucide-react';
 import type { ActivityData } from '../App';
 import AtlasGlobe from './AtlasGlobe';
 import JourneyMap3D from './JourneyMap3D';
 import ContourField from './ContourField';
 import type { GlobeFocus, GlobePoint, GlobeRoute } from './globeTypes';
 import { geocodePlaces } from '../utils/geocode';
-import { formatCoordinate } from '../utils/geo';
+import { formatCoordinate, formatDistanceKm, haversineKm } from '../utils/geo';
+import { usePrefersReducedMotion } from '../utils/usePrefersReducedMotion';
 import { get3DPalette, useTheme } from '../utils/theme';
 
 type Stop = { name: string; lat: number; lng: number };
 type ViewMode = 'relief' | 'map' | 'globe';
+type StopMeta = { time: string; summary: string; mode: string };
+
+function stopNameFor(activity: ActivityData, destination: string): string {
+  const raw = activity.place_name || activity.location || activity.map_query || activity.title || '';
+  if (!raw) return '';
+  return raw.includes(',') ? raw : `${raw}, ${destination}`;
+}
 
 function getStopNames(activities: ActivityData[], destination: string) {
   return Array.from(new Set(activities
-    .map((activity) => activity.place_name || activity.location || activity.map_query || activity.title)
-    .filter(Boolean)
-    .map((name) => (name.includes(',') ? name : `${name}, ${destination}`)),
+    .map((activity) => stopNameFor(activity, destination))
+    .filter(Boolean),
   )).slice(0, 5);
+}
+
+/** Time, short summary and transfer mode for each stop of the day. */
+function getStopMeta(activities: ActivityData[], destination: string): Record<string, StopMeta> {
+  const meta: Record<string, StopMeta> = {};
+  for (const activity of activities) {
+    const name = stopNameFor(activity, destination);
+    if (!name || meta[name]) continue;
+    meta[name] = {
+      time: activity.time || '',
+      summary: activity.title || activity.description || '',
+      mode: activity.transport_to_next?.mode || '',
+    };
+  }
+  return meta;
 }
 
 /** City names for a day's activities, in visit order. */
@@ -39,6 +61,13 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [reliefStopIndex, setReliefStopIndex] = useState<number | null>(0);
   const names = useMemo(() => getStopNames(activities, destination), [activities, destination]);
+  const stopMeta = useMemo(() => getStopMeta(activities, destination), [activities, destination]);
+  const prefersReduced = usePrefersReducedMotion();
+
+  // Journey Replay: pause on each stop, then glide the camera to the next one.
+  const [replayState, setReplayState] = useState<'idle' | 'pause' | 'transit'>('idle');
+  const [replayIndex, setReplayIndex] = useState(0);
+  const replaying = replayState !== 'idle';
 
   // Geocode once; the shared cache also feeds the dashboard atlas and the planner preview.
   useEffect(() => {
@@ -60,6 +89,44 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
     void locate();
     return () => { cancelled = true; };
   }, [names]);
+
+  // Reset replay whenever the day's stops change.
+  useEffect(() => {
+    setReplayState('idle');
+    setReplayIndex(0);
+  }, [names, dayLabel]);
+
+  useEffect(() => {
+    if (replayState === 'idle' || !stops || stops.length === 0) return;
+    if (replayState === 'pause') {
+      const timer = window.setTimeout(() => {
+        if (replayIndex >= stops.length - 1) {
+          setReplayState('idle');
+          return;
+        }
+        setReplayState('transit');
+      }, 3400);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => {
+      setReplayIndex((index) => Math.min(index + 1, (stops?.length ?? 1) - 1));
+      setReplayState('pause');
+    }, prefersReduced ? 450 : 2600);
+    return () => window.clearTimeout(timer);
+  }, [replayState, replayIndex, stops, prefersReduced]);
+
+  const startReplay = () => {
+    if (!stops || stops.length < 2) return;
+    setView('relief');
+    setReplayIndex(0);
+    setReplayState('pause');
+  };
+
+  const stopReplay = () => {
+    setReplayState('idle');
+    setReplayIndex(0);
+    setReliefStopIndex(0);
+  };
 
   // Flat 2D route map (mounted only while its tab is active).
   useEffect(() => {
@@ -155,6 +222,10 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
     [stops],
   );
   const selectedReliefStop = reliefStopIndex !== null && stops ? stops[reliefStopIndex] : null;
+  const replayStop = replaying && stops ? stops[replayIndex] ?? null : null;
+  const replayMeta = replayStop ? stopMeta[replayStop.name] : undefined;
+  const replayNext = replaying && stops && replayIndex < stops.length - 1 ? stops[replayIndex + 1] : null;
+  const replayDistanceKm = replayStop && replayNext ? haversineKm(replayStop, replayNext) : null;
   const label = status === 'ready' ? 'Road route' : status === 'fallback' ? 'Stop sequence' : status === 'empty' ? 'Map unavailable' : 'Locating stops';
 
   return (
@@ -203,6 +274,20 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
               3D globe
             </button>
           </div>
+          <button
+            type="button"
+            onClick={replaying ? stopReplay : startReplay}
+            disabled={!replaying && (!stops || stops.length < 2)}
+            aria-pressed={replaying}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+              replaying
+                ? 'border-accent bg-accent text-white hover:bg-accent/90'
+                : 'border-line-strong bg-surface text-ink hover:border-accent hover:text-accent'
+            }`}
+          >
+            {replaying ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
+            {replaying ? 'Stop replay' : 'Play journey'}
+          </button>
           <span className="inline-flex items-center gap-2 text-[12px] text-ink-muted">
             <span className={`h-1.5 w-1.5 rounded-full ${status === 'empty' ? 'bg-ink-muted' : status === 'fallback' ? 'bg-warning' : 'bg-accent'}`} />
             {view !== 'map' && stops && stops.length > 0 ? `${stops.length} ${stops.length === 1 ? 'stop' : 'stops'}` : label}
@@ -218,19 +303,61 @@ export default function ItineraryRouteMap({ activities, destination, dayLabel }:
           <div className="absolute inset-0">
             <JourneyMap3D
               waypoints={reliefWaypoints}
-              selectedWaypoint={reliefStopIndex}
-              onSelectWaypoint={setReliefStopIndex}
+              selectedWaypoint={replaying ? replayIndex : reliefStopIndex}
+              onSelectWaypoint={replaying ? undefined : setReliefStopIndex}
+              focusWaypoint={replaying ? replayIndex : null}
               seed={`${destination}-${dayLabel}`}
               ariaLabel={`${dayLabel} interactive 3D relief map with ${reliefWaypoints.length} stops`}
             />
           </div>
-          {reliefWaypoints.length > 0 && (
+          {reliefWaypoints.length > 0 && !replaying && (
             <div className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-2.5 py-1.5 font-mono text-[10px] text-white/80 backdrop-blur-sm">
               <MousePointer2 className="h-3 w-3" />
               Drag to orbit · Scroll to zoom
             </div>
           )}
-          {selectedReliefStop && (
+          {replaying && replayStop && (
+            <div
+              className="pointer-events-none absolute bottom-4 left-4 right-16 z-10 rounded-xl border border-white/15 bg-black/70 p-4 text-white shadow-lg backdrop-blur-md"
+              role="status"
+              aria-live="polite"
+            >
+              <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-white/60">
+                <span>{replayState === 'transit' ? 'In transit' : 'Journey replay'}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tnum">Stop {replayIndex + 1} of {stops?.length ?? 0}</span>
+              </div>
+              {replayState === 'pause' ? (
+                <>
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    {replayMeta?.time && (
+                      <span className="font-mono text-[11px] text-[#ffd0a4]">{replayMeta.time}</span>
+                    )}
+                    <span className="text-[15px] font-medium">{shortStopName(replayStop.name)}</span>
+                  </div>
+                  {replayMeta?.summary && (
+                    <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-white/75">{replayMeta.summary}</p>
+                  )}
+                  <p className="mt-2 text-[11px] text-white/70">
+                    {replayNext
+                      ? `${replayMeta?.mode ? `${replayMeta.mode} · ` : ''}${formatDistanceKm(replayDistanceKm ?? 0)} to next stop`
+                      : 'Final stop of the day'}
+                  </p>
+                </>
+              ) : (
+                replayNext && (
+                  <>
+                    <div className="mt-1.5 text-[15px] font-medium">Heading to {shortStopName(replayNext.name)}</div>
+                    <p className="mt-1 text-[12px] text-white/75">
+                      {replayMeta?.mode ? `${replayMeta.mode} · ` : ''}
+                      {formatDistanceKm(replayDistanceKm ?? 0)}
+                    </p>
+                  </>
+                )
+              )}
+            </div>
+          )}
+          {selectedReliefStop && !replaying && (
             <div className="pointer-events-none absolute bottom-4 left-4 right-14 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/15 bg-black/60 px-3.5 py-2.5 text-white backdrop-blur-sm">
               <span className="text-[13px] font-medium">{shortStopName(selectedReliefStop.name)}</span>
               <span className="font-mono text-[10px] text-white/70">{formatCoordinate(selectedReliefStop.lat, selectedReliefStop.lng)}</span>
