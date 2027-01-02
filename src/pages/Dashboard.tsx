@@ -4,6 +4,7 @@ import {
   ArrowRight, CalendarDays, Loader2, LogOut, MapPin, Plus, Trash2,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import ThemeToggle from '../components/ThemeToggle';
 import {
   apiError, deleteSavedItinerary, fetchSavedItineraries, signOut, useAuth,
   type SavedItinerarySummary,
@@ -142,6 +143,7 @@ export default function Dashboard() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <ThemeToggle />
             <span className="mr-1 hidden max-w-[180px] truncate text-[13px] text-ink-muted sm:block">
               {user?.display_name || user?.email}
             </span>

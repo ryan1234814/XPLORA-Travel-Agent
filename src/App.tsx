@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import BrandMark from './components/BrandMark';
+import ThemeToggle from './components/ThemeToggle';
 
 // Lightweight web-research fallback used when the backend is unreachable or returns no LLM data.
 // It uses DuckDuckGo HTML search to build a usable itinerary/weather so the app still works.
@@ -726,6 +727,7 @@ function App() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle className="h-8 w-8" />
             {user ? (
               <>
                 <Link
