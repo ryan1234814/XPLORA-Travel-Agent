@@ -1,17 +1,18 @@
 import { useState, useEffect, type FormEvent, type KeyboardEvent } from 'react';
 import {
   MapPin,
-  Zap,
   Search,
   ExternalLink,
   Copy,
   Check,
   ChevronRight,
-  Sparkles,
   ArrowRight,
   Navigation,
   Globe,
   MessageSquare,
+  AlertCircle,
+  Loader2,
+  Info,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -43,50 +44,41 @@ interface InlineErrorProps {
 
 function InlineError({ message }: InlineErrorProps) {
   return (
-    <p className="text-[10px] font-medium text-red-400 mt-1.5 ml-1 flex items-center gap-1">
-      <span className="text-red-400/60">⚠</span> {message}
+    <p className="mt-1.5 flex items-center gap-1 text-[12px] text-negative">
+      <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {message}
     </p>
   );
 }
 
-/** Very lightweight markdown-to-HTML for the answer display. Escapes HTML, then applies simple rules. */
+/** Lightweight markdown-to-HTML for the answer display. Escapes HTML, then applies simple rules. */
 function renderMarkdown(md: string): string {
   if (!md) return '';
-  // Escape HTML to prevent XSS
   let escaped = md
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
   // Headers
-  escaped = escaped.replace(/^### (.+)$/gm, '<h3 class="text-lg font-bold text-white mt-4 mb-2">$1</h3>');
-  escaped = escaped.replace(/^## (.+)$/gm, '<h2 class="text-xl font-bold text-white mt-6 mb-3">$1</h2>');
-  escaped = escaped.replace(/^# (.+)$/gm, '<h1 class="text-2xl font-bold text-white mt-6 mb-3">$1</h1>');
+  escaped = escaped.replace(/^### (.+)$/gm, '<h3 class="mb-2 mt-5 text-[16px] font-medium text-ink">$1</h3>');
+  escaped = escaped.replace(/^## (.+)$/gm, '<h2 class="mb-2 mt-6 text-[18px] font-medium text-ink">$1</h2>');
+  escaped = escaped.replace(/^# (.+)$/gm, '<h1 class="mb-3 mt-6 text-[20px] font-medium text-ink">$1</h1>');
 
-  // Bold & italic
-  escaped = escaped.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
-  escaped = escaped.replace(/\*(.+?)\*/g, '<em class="text-slate-300">$1</em>');
+  // Bold, italic (secondary tone, not italic per interface rules), inline code
+  escaped = escaped.replace(/\*\*(.+?)\*\*/g, '<strong class="font-medium text-ink">$1</strong>');
+  escaped = escaped.replace(/\*(.+?)\*/g, '<em class="not-italic text-ink">$1</em>');
+  escaped = escaped.replace(/`(.+?)`/g, '<code class="rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] text-ink">$1</code>');
 
-  // Inline code
-  escaped = escaped.replace(/`(.+?)`/g, '<code class="bg-white/10 text-sky-300 px-1.5 py-0.5 rounded text-sm">$1</code>');
-
-  // Unordered list items
-  escaped = escaped.replace(/^[•-] (.+)$/gm, '<li class="ml-4 text-slate-300">$1</li>');
+  // List items
+  escaped = escaped.replace(/^[•-] (.+)$/gm, '<li class="ml-5 list-disc text-ink-soft marker:text-ink-muted">$1</li>');
 
   // Horizontal rules
-  escaped = escaped.replace(/^---$/gm, '<hr class="border-white/10 my-4" />');
+  escaped = escaped.replace(/^---$/gm, '<hr class="my-5 border-line" />');
 
-  // Paragraphs: double newlines → paragraph breaks
-  escaped = escaped.replace(/\n\n/g, '</p><p class="text-slate-300 leading-relaxed mb-3">');
-
-  // Single newlines → <br/>
+  // Paragraphs
+  escaped = escaped.replace(/\n\n/g, '</p><p class="mb-3 text-[14px] leading-[1.75] text-ink-soft">');
   escaped = escaped.replace(/\n/g, '<br/>');
-
-  // Wrap in paragraph
-  escaped = `<p class="text-slate-300 leading-relaxed mb-3">${escaped}</p>`;
-
-  // Clean up empty paragraphs
-  escaped = escaped.replace(/<p class="text-slate-300 leading-relaxed mb-3"><\/p>/g, '');
+  escaped = `<p class="mb-3 text-[14px] leading-[1.75] text-ink-soft">${escaped}</p>`;
+  escaped = escaped.replace(/<p class="mb-3 text-\[14px\] leading-\[1\.75\] text-ink-soft"><\/p>/g, '');
 
   return escaped;
 }
@@ -122,10 +114,10 @@ export default function AskPlace() {
   };
 
   const loadingSteps = [
-    'Geocoding location...',
-    'Searching the web...',
-    'Analyzing results...',
-    'Generating answer...',
+    'Geocoding location',
+    'Searching the web',
+    'Analysing results',
+    'Writing the answer',
   ];
 
   // Advance loading step timer
@@ -165,9 +157,9 @@ export default function AskPlace() {
       if (detail) {
         setError(detail);
       } else if (axiosErr.code === 'ECONNREFUSED' || axiosErr.code === 'ERR_NETWORK') {
-        setError('Cannot reach the server. Please check your connection and try again.');
+        setError('Cannot reach the server. Check your connection and try again.');
       } else {
-        setError('Something went wrong. Please try again.');
+        setError('Something went wrong. Try again.');
       }
     } finally {
       setIsLoading(false);
@@ -203,17 +195,14 @@ export default function AskPlace() {
   };
 
   return (
-    <div className="md:h-full flex flex-col md:overflow-hidden">
+    <div className="flex flex-col md:h-full md:overflow-hidden">
       {/* Header area with inputs */}
-      <div className="shrink-0 px-6 md:px-8 pt-6 md:pt-8 pb-6 border-b border-white/5">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
-            <Search className="h-4 w-4 text-sky-300" />
-          </div>
-          <div>
-            <h2 className="text-[16px] font-medium tracking-tight text-white">Ask XPLORA</h2>
-            <p className="text-[10px] text-slate-500 italic tracking-wider">Place-Specific Q&amp;A with Web Research</p>
-          </div>
+      <div className="shrink-0 border-b border-line px-6 pb-6 pt-6 md:px-8 md:pb-7 md:pt-8">
+        <div className="mb-5">
+          <h2 className="text-[20px] font-medium text-ink">Ask XPLORA</h2>
+          <p className="mt-1 text-[13px] text-ink-soft">
+            Place-specific questions answered from live web research, with sources.
+          </p>
         </div>
 
         <form
@@ -223,40 +212,48 @@ export default function AskPlace() {
           }}
           className="space-y-4"
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Place input */}
-            <div className="space-y-1">
-              <div className="relative group input-glow rounded-xl">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-sky-300 transition-colors duration-300" />
+            <div>
+              <label htmlFor="ask-place" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                Place
+              </label>
+              <div className="relative">
+                <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
                 <input
+                  id="ask-place"
                   type="text"
                   value={place}
                   onChange={(e) => {
                     setPlace(e.target.value);
                     if (fieldErrors.place) setFieldErrors(prev => { const n = { ...prev }; delete n.place; return n; });
                   }}
-                  placeholder="e.g. Fushimi Inari, Kyoto"
+                  placeholder="Fushimi Inari, Kyoto"
                   maxLength={120}
-                  className={`field w-full py-3 pl-9 pr-3 text-[13px] outline-none ${fieldErrors.place ? 'border-red-500/60' : ''}`}
+                  className={`field h-11 w-full pl-10 pr-3 text-[14px] outline-none ${fieldErrors.place ? 'border-negative' : ''}`}
                 />
               </div>
               {fieldErrors.place && <InlineError message={fieldErrors.place} />}
             </div>
 
             {/* Question input */}
-            <div className="space-y-1">
-              <div className="relative group input-glow rounded-xl">
-                <MessageSquare className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-sky-300 transition-colors duration-300" />
+            <div>
+              <label htmlFor="ask-question" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                Question
+              </label>
+              <div className="relative">
+                <MessageSquare className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
                 <input
+                  id="ask-question"
                   type="text"
                   value={question}
                   onChange={(e) => {
                     setQuestion(e.target.value);
                     if (fieldErrors.question) setFieldErrors(prev => { const n = { ...prev }; delete n.question; return n; });
                   }}
-                  placeholder="e.g. Best time to visit? Is it crowded?"
+                  placeholder="Best time to visit? Is it crowded?"
                   maxLength={500}
-                  className={`field w-full py-3 pl-9 pr-3 text-[13px] outline-none ${fieldErrors.question ? 'border-red-500/60' : ''}`}
+                  className={`field h-11 w-full pl-10 pr-3 text-[14px] outline-none ${fieldErrors.question ? 'border-negative' : ''}`}
                 />
               </div>
               {fieldErrors.question && <InlineError message={fieldErrors.question} />}
@@ -267,33 +264,26 @@ export default function AskPlace() {
             <button
               type="submit"
               disabled={isLoading || !place.trim() || question.trim().length < 3}
-              className="btn-accent flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[12px] font-medium disabled:translate-y-0 disabled:opacity-50"
-              style={{ background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 25%, #38bdf8 65%, #0284c7 100%)' }}
+              className="btn-accent inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-[14px] font-medium disabled:cursor-not-allowed"
             >
-
               {isLoading ? (
                 <>
-                  <Search className="w-4 h-4 animate-pulse text-white/70" />
-                  RESEARCHING...
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Researching
                 </>
               ) : (
                 <>
-                  <Zap className="w-4 h-4" />
-                  ASK XPLORA
+                  <Search className="h-4 w-4" />
+                  Ask XPLORA
                 </>
               )}
             </button>
-            {result && (
-              <span className="text-[10px] text-slate-500 italic">
-                Session: {result.conversation_id.slice(0, 8)}...
-              </span>
-            )}
           </div>
         </form>
       </div>
 
       {/* Results area */}
-      <div className="flex-1 md:overflow-y-auto px-6 md:px-8 py-6">
+      <div className="flex-1 px-6 py-6 md:overflow-y-auto md:px-8">
         <AnimatePresence mode="wait">
           {/* Loading state */}
           {isLoading && !result && (
@@ -302,38 +292,28 @@ export default function AskPlace() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               className="flex flex-col items-center justify-center py-20"
             >
-              <div className="relative mb-6">
-                <motion.div
-                  className="w-20 h-20 rounded-full"
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: 'rgba(56,189,248,0.1)',
-                    borderTopColor: '#38bdf8',
-                  }}
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1.5, repeat: Infinity, ease: 'linear' }}
-                />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Search className="w-6 h-6 text-sky-300 animate-pulse" />
-                </div>
-              </div>
-              <p className="text-slate-400 text-sm">Researching <span className="text-white font-medium">{place}</span>...</p>
-              {/* Step progress */}
-              <div className="mt-5 flex flex-col items-center gap-2">
+              <Loader2 className="mb-4 h-5 w-5 animate-spin text-ink-muted" />
+              <p className="text-[14px] text-ink-soft">
+                Researching <span className="font-medium text-ink">{place}</span>
+              </p>
+              <div className="mt-6 w-full max-w-xs space-y-2.5">
                 {loadingSteps.map((step, i) => (
-                  <div key={i} className={`flex items-center gap-2 text-xs transition-all duration-300 ${
-                    i < loadingStep ? 'text-sky-300 opacity-60' :
-                    i === loadingStep ? 'text-white' : 'text-slate-600'
-                  }`}>
-                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[8px] shrink-0 transition-all duration-300 ${
-                      i < loadingStep ? 'border-sky-400/50 bg-sky-400/20 text-sky-300' :
-                      i === loadingStep ? 'border-sky-400 bg-sky-400/10 text-sky-300 animate-pulse' :
-                      'border-white/10 text-slate-600'
-                    }`}>
-                      {i < loadingStep ? '✓' : i + 1}
-                    </div>
+                  <div
+                    key={i}
+                    className={`flex items-center gap-2.5 text-[13px] transition-colors duration-200 ${
+                      i < loadingStep ? 'text-ink-muted' : i === loadingStep ? 'text-ink' : 'text-ink-muted/70'
+                    }`}
+                  >
+                    {i < loadingStep ? (
+                      <Check className="h-4 w-4 shrink-0 text-ink-muted" />
+                    ) : i === loadingStep ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-ink" />
+                    ) : (
+                      <span className="h-4 w-4 shrink-0 rounded-full border border-line" />
+                    )}
                     <span>{step}</span>
                   </div>
                 ))}
@@ -345,11 +325,12 @@ export default function AskPlace() {
           {error && (
             <motion.div
               key="error"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-center"
+              transition={{ duration: 0.2 }}
+              className="rounded-xl border border-negative/25 bg-negative/[0.05] p-4 text-center"
             >
-              <p className="text-red-400 text-sm">{error}</p>
+              <p className="text-[13px] text-negative">{error}</p>
             </motion.div>
           )}
 
@@ -357,64 +338,65 @@ export default function AskPlace() {
           {result && !isLoading && (
             <motion.div
               key="result"
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="grid grid-cols-1 xl:grid-cols-3 gap-6"
+              transition={{ duration: 0.25 }}
+              className="grid grid-cols-1 gap-6 xl:grid-cols-3"
             >
               {/* Left 2/3 — Answer */}
-              <div className="xl:col-span-2 space-y-6">
-                <div className="flat-card p-6">
+              <div className="space-y-6 xl:col-span-2">
+                <div className="flat-card p-6 sm:p-8">
                   <div
-                    className="prose prose-invert max-w-none text-sm leading-relaxed"
+                    className="max-w-none"
                     dangerouslySetInnerHTML={{ __html: renderMarkdown(result.answer_markdown) }}
                   />
                 </div>
 
                 {/* Sources */}
                 {result.sources.length > 0 && (
-                  <div className="flat-card p-5">
-                    <h3 className="mb-3 flex items-center gap-2 text-[13px] font-medium text-white">
-                      <Globe className="w-4 h-4 text-sky-300" />
+                  <div className="flat-card p-6">
+                    <h3 className="mb-4 flex items-center gap-2 text-[15px] font-medium text-ink">
+                      <Globe className="h-4 w-4 text-ink-muted" />
                       Sources
                     </h3>
-                    <div className="space-y-2">
+                    <ol className="space-y-3">
                       {result.sources.map((src, i) => (
-                        <div key={i} className="flex items-start gap-2 text-xs">
-                          <span className="text-sky-300 font-mono shrink-0 mt-0.5">[{i + 1}]</span>
+                        <li key={i} className="flex items-start gap-3 text-[13px]">
+                          <span className="mt-0.5 shrink-0 font-mono text-[12px] tabular-nums text-ink-muted">
+                            [{i + 1}]
+                          </span>
                           {src.url ? (
                             <a
                               href={src.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-slate-300 hover:text-sky-300 transition-colors line-clamp-1"
+                              className="text-ink-soft font-medium transition-colors hover:text-accent"
                             >
                               {src.title}
-                              <ExternalLink className="w-3 h-3 inline ml-1 opacity-50" />
+                              <ExternalLink className="ml-1 inline h-3.5 w-3.5 text-ink-muted" />
                             </a>
                           ) : (
-                            <span className="text-slate-300 line-clamp-1">{src.title}</span>
+                            <span className="text-ink-soft">{src.title}</span>
                           )}
-                        </div>
+                        </li>
                       ))}
-                    </div>
+                    </ol>
                   </div>
                 )}
 
                 {/* Follow-up suggestions */}
                 {result.followup_suggestions.length > 0 && (
                   <div className="space-y-3">
-                    <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-slate-500">
-                      <Sparkles className="w-3 h-3" />
-                      Suggested Follow-ups
-                    </p>
+                    <p className="text-[13px] font-medium text-ink-soft">Follow-up questions</p>
                     <div className="flex flex-wrap gap-2">
                       {result.followup_suggestions.map((s, i) => (
                         <button
                           key={i}
+                          type="button"
                           onClick={() => handleSuggestionClick(s)}
-                          className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+                          className="choice inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-left text-[13px]"
                         >
-                          <ChevronRight className="w-3 h-3 text-sky-300" />
+                          <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
                           {s}
                         </button>
                       ))}
@@ -423,23 +405,23 @@ export default function AskPlace() {
                 )}
 
                 {/* Follow-up input */}
-                <form onSubmit={handleFollowupSubmit} className="flex items-center gap-3 pt-2">
-                  <div className="relative flex-1 group input-glow rounded-xl">
-                    <input
-                      type="text"
-                      value={followupInput}
-                      onChange={(e) => setFollowupInput(e.target.value)}
-                      onKeyDown={handleFollowupKeyDown}
-                      placeholder="Ask a follow-up question..."
-                      className="field w-full py-3 pl-3 pr-3 text-[13px] outline-none"
-                    />
-                  </div>
+                <form onSubmit={handleFollowupSubmit} className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={followupInput}
+                    onChange={(e) => setFollowupInput(e.target.value)}
+                    onKeyDown={handleFollowupKeyDown}
+                    placeholder="Ask a follow-up question"
+                    aria-label="Ask a follow-up question"
+                    className="field h-11 flex-1 px-3.5 text-[14px] outline-none"
+                  />
                   <button
                     type="submit"
                     disabled={!followupInput.trim() || followupInput.trim().length < 3}
-                    className="btn-accent flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-[12px] font-medium disabled:opacity-50"
+                    aria-label="Send follow-up"
+                    className="btn-accent flex h-11 w-11 items-center justify-center rounded-lg disabled:cursor-not-allowed"
                   >
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 </form>
               </div>
@@ -447,27 +429,29 @@ export default function AskPlace() {
               {/* Right 1/3 — Location Card + Facts */}
               <div className="space-y-4">
                 {/* Location Card */}
-                <div className="flat-card p-5 space-y-4">
-                  <h3 className="flex items-center gap-2 text-[13px] font-medium text-white">
-                    <MapPin className="w-4 h-4 text-sky-300" />
-                    Location Details
+                <div className="flat-card space-y-5 p-6">
+                  <h3 className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                    <MapPin className="h-4 w-4 text-ink-muted" />
+                    Location
                   </h3>
 
                   <div className="space-y-2">
-                    <p className="text-sm text-slate-300 font-medium">{result.location.display_name}</p>
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      <span className="font-mono bg-white/5 px-2 py-1 rounded">
+                    <p className="text-[15px] font-medium text-ink">{result.location.display_name}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-raised px-2 py-1 font-mono text-[12px] tabular-nums text-ink-soft">
                         {result.location.lat.toFixed(4)}, {result.location.lng.toFixed(4)}
                       </span>
                       <button
+                        type="button"
                         onClick={copyCoords}
-                        className="text-slate-500 hover:text-sky-300 transition-colors p-1"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-muted transition-colors hover:bg-raised hover:text-ink"
                         title="Copy coordinates"
+                        aria-label="Copy coordinates"
                       >
-                        {copiedCoords ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedCoords ? <Check className="h-4 w-4 text-positive" /> : <Copy className="h-4 w-4" />}
                       </button>
                     </div>
-                    <p className="text-xs text-slate-500">Type: {result.location.type}</p>
+                    <p className="text-[13px] text-ink-muted">Type: {result.location.type}</p>
                   </div>
 
                   <div className="flex flex-col gap-2">
@@ -476,11 +460,11 @@ export default function AskPlace() {
                         href={result.location.google_maps_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+                        className="flex h-10 items-center gap-2.5 rounded-lg border border-line px-3.5 text-[13px] text-ink-soft transition-colors hover:bg-raised hover:text-ink"
                       >
-                        <Globe className="w-3.5 h-3.5 text-sky-300" />
+                        <Globe className="h-4 w-4 text-ink-muted" />
                         View on Google Maps
-                        <ExternalLink className="w-3 h-3 ml-auto opacity-50" />
+                        <ExternalLink className="ml-auto h-3.5 w-3.5 text-ink-muted" />
                       </a>
                     )}
                     {result.location.directions_url && (
@@ -488,25 +472,25 @@ export default function AskPlace() {
                         href={result.location.directions_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+                        className="flex h-10 items-center gap-2.5 rounded-lg border border-line px-3.5 text-[13px] text-ink-soft transition-colors hover:bg-raised hover:text-ink"
                       >
-                        <Navigation className="w-3.5 h-3.5 text-sky-300" />
-                        Get Directions
-                        <ExternalLink className="w-3 h-3 ml-auto opacity-50" />
+                        <Navigation className="h-4 w-4 text-ink-muted" />
+                        Get directions
+                        <ExternalLink className="ml-auto h-3.5 w-3.5 text-ink-muted" />
                       </a>
                     )}
                   </div>
 
                   {/* Mini map embed */}
                   {result.location.lat !== 0 && result.location.lng !== 0 && (
-                    <div className="rounded-xl overflow-hidden border border-white/10 aspect-video">
+                    <div className="overflow-hidden rounded-xl border border-line">
                       <iframe
                         src={`https://www.openstreetmap.org/export/embed.html?bbox=${result.location.lng - 0.01}%2C${result.location.lat - 0.01}%2C${result.location.lng + 0.01}%2C${result.location.lat + 0.01}&layer=mapnik&marker=${result.location.lat}%2C${result.location.lng}`}
                         width="100%"
-                        height="100%"
-                        style={{ border: 0, minHeight: 180 }}
+                        height="180"
+                        style={{ border: 0 }}
                         loading="lazy"
-                        title="Location Map"
+                        title="Location map"
                       />
                     </div>
                   )}
@@ -514,19 +498,19 @@ export default function AskPlace() {
 
                 {/* Facts */}
                 {result.facts.length > 0 && (
-                  <div className="flat-card p-5 space-y-3">
-                    <h3 className="flex items-center gap-2 text-[13px] font-medium text-white">
-                      <Sparkles className="w-4 h-4 text-sky-300" />
-                      Key Facts
+                  <div className="flat-card space-y-4 p-6">
+                    <h3 className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                      <Info className="h-4 w-4 text-ink-muted" />
+                      Key facts
                     </h3>
-                    <div className="space-y-2">
+                    <dl className="divide-y divide-line-soft">
                       {result.facts.map((fact, i) => (
-                        <div key={i} className="flex items-start gap-2 text-xs">
-                          <span className="text-sky-300 font-semibold shrink-0">{fact.label}:</span>
-                          <span className="text-slate-300">{fact.value}</span>
+                        <div key={i} className="py-3 first:pt-0 last:pb-0">
+                          <dt className="text-[12px] text-ink-muted">{fact.label}</dt>
+                          <dd className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{fact.value}</dd>
                         </div>
                       ))}
-                    </div>
+                    </dl>
                   </div>
                 )}
               </div>
@@ -539,15 +523,14 @@ export default function AskPlace() {
               key="empty"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
+              transition={{ duration: 0.2 }}
               className="flex flex-col items-center justify-center py-20 text-center"
             >
-              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
-                <Search className="h-6 w-6 text-sky-300" />
-              </div>
-              <h3 className="mb-2 text-[22px] font-semibold tracking-tight text-white">Ask about any place</h3>
-              <p className="text-slate-400 text-sm max-w-md">
-                Enter a place and your question above. XPLORA will research the web and give you
-                a comprehensive answer with sources, location details, and helpful facts.
+              <Search className="mb-4 h-5 w-5 text-ink-muted" />
+              <h3 className="text-[22px] font-medium text-ink">Ask about any place</h3>
+              <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
+                Enter a place and a question above. XPLORA researches the web and returns an answer
+                with sources, location details and key facts.
               </p>
             </motion.div>
           )}

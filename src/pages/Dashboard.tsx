@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
-  CalendarDays, Compass, Loader2, LogOut, MapPin, Plus, Trash2, Users, Wallet,
+  ArrowRight, CalendarDays, Loader2, LogOut, MapPin, Plus, Trash2,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import {
@@ -15,12 +14,10 @@ function TripCard({
   trip,
   onOpen,
   onDelete,
-  index,
 }: {
   trip: SavedItinerarySummary;
   onOpen: (id: number) => void;
   onDelete: (id: number) => void;
-  index: number;
 }) {
   const headline = trip.title || (trip.destination ? `Trip to ${trip.destination}` : 'Saved itinerary');
   const chips = [
@@ -33,35 +30,34 @@ function TripCard({
   ].filter((c): c is string => !!c && String(c).trim().length > 0);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: Math.min(index * 0.04, 0.3), ease: [0.16, 1, 0.3, 1] }}
-      className="flat-card group flex flex-col gap-3 p-5"
-    >
+    <article className="flat-card group flex flex-col p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-sky-300">
-            <MapPin className="h-3 w-3" />
-            {trip.destination || 'Unknown destination'}
+          <p className="flex items-center gap-1.5 text-[13px] text-ink-muted">
+            <MapPin className="h-4 w-4 shrink-0" />
+            <span className="truncate">{trip.destination || 'Unknown destination'}</span>
           </p>
-          <h3 className="truncate text-[16px] font-medium leading-snug text-white" title={headline}>{headline}</h3>
+          <h3 className="mt-1.5 truncate text-[17px] font-medium leading-snug text-ink" title={headline}>
+            {headline}
+          </h3>
         </div>
         <button
+          type="button"
           onClick={() => onDelete(trip.id)}
           title="Delete this saved trip"
-          className="shrink-0 rounded-lg border border-white/10 p-2 text-slate-500 opacity-0 transition-all hover:border-red-400/40 hover:text-red-300 group-hover:opacity-100"
+          aria-label={`Delete ${headline}`}
+          className="shrink-0 rounded-lg border border-line p-2 text-ink-muted opacity-60 transition-colors duration-150 hover:border-negative/30 hover:text-negative group-hover:opacity-100 focus-visible:opacity-100"
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="h-4 w-4" />
         </button>
       </div>
 
       {chips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {chips.map((c) => (
             <span
               key={c}
-              className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[10px] text-slate-300"
+              className="rounded-md border border-line-soft bg-raised px-2 py-0.5 text-[12px] text-ink-soft"
             >
               {c}
             </span>
@@ -69,26 +65,31 @@ function TripCard({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 mt-auto pt-1">
-        <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
-          <CalendarDays className="w-3 h-3" />
-          Saved {formatSavedOn(trip.created_at) || 'recently'}
+      <div className="min-h-4 flex-1" />
+
+      <div className="flex items-center justify-between gap-3 border-t border-line-soft pt-4">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5" />
+            Saved {formatSavedOn(trip.created_at) || 'recently'}
+          </span>
           {trip.origin ? (
-            <>
-              <span className="text-slate-700">·</span>
-              <Users className="w-3 h-3" /> from {trip.origin}
-            </>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true">·</span>
+              from {trip.origin}
+            </span>
           ) : null}
         </p>
         <button
+          type="button"
           onClick={() => onOpen(trip.id)}
-          className="flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-raised"
         >
-          <Compass className="w-3.5 h-3.5" />
           Open trip
+          <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
         </button>
       </div>
-    </motion.div>
+    </article>
   );
 }
 
@@ -132,28 +133,23 @@ export default function Dashboard() {
   const destinations = new Set((trips ?? []).map((t) => (t.destination || '').toLowerCase()).filter(Boolean));
 
   return (
-    <div className="main-gradient min-h-screen text-slate-200">
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-black/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-wide items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
-          <Link to="/" className="group flex items-center gap-2.5 text-left">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] transition-colors duration-300 group-hover:border-sky-500/40">
-              <BrandMark className="h-4 w-4 text-sky-300" />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-[15px] font-semibold leading-tight tracking-tight text-white">XPLORA</span>
-              <span className="text-[10px] leading-tight text-slate-500">Your travel dashboard</span>
-            </span>
+    <div className="main-gradient min-h-screen text-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-wide items-center justify-between gap-4 px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2.5 text-ink">
+            <BrandMark className="h-4 w-4 text-accent" />
+            <span className="text-[17px] font-semibold tracking-[-0.01em]">XPLORA</span>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="mr-1 hidden max-w-[180px] truncate text-[11px] text-slate-500 sm:block">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <span className="mr-1 hidden max-w-[180px] truncate text-[13px] text-ink-muted sm:block">
               {user?.display_name || user?.email}
             </span>
             <button
               onClick={() => navigate('/app')}
-              className="btn-accent flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-medium"
+              className="btn-accent flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[14px] font-medium"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">Plan a trip</span>
               <span className="sm:hidden">Plan</span>
             </button>
@@ -163,83 +159,84 @@ export default function Dashboard() {
                 navigate('/login', { replace: true });
               }}
               title="Sign out"
-              className="rounded-full border border-white/10 p-2 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+              aria-label="Sign out"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-soft transition-colors duration-150 hover:bg-surface hover:text-ink"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-wide px-4 py-10 sm:px-6 sm:py-14">
-        <div className="mb-9 max-w-2xl">
-          <p className="eyebrow mb-3">
-            {user?.display_name ? `Welcome back, ${user.display_name.split(' ')[0]}` : 'Your journeys'}
-          </p>
-          <h2 className="text-[clamp(1.8rem,4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-white">
-            Your saved itineraries
-          </h2>
-          <p className="mt-3 text-[14px] leading-relaxed text-slate-400">
-            Every plan the agents generated while you were signed in lives here. Open one to pick up exactly where you left off.
+        <div className="mb-10 max-w-xl">
+          <h1 className="font-display text-[40px] leading-tight text-ink sm:text-[44px]">Saved trips</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
+            Every plan the agents generated while you were signed in lives here. Open one to pick up
+            exactly where you left off.
           </p>
         </div>
 
         {!loading && trips && trips.length > 0 && (
-          <div className="mb-9 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="mb-10 grid grid-cols-2 gap-4 md:grid-cols-4">
             {[
-              { label: 'Trips saved', value: trips.length, Icon: Compass },
-              { label: 'Destinations', value: destinations.size, Icon: MapPin },
-              { label: 'Days planned', value: totalDays, Icon: CalendarDays },
-              { label: 'Latest', value: formatSavedOn(trips[0].created_at) || '—', Icon: Wallet, small: true },
+              { label: 'Trips saved', value: trips.length },
+              { label: 'Destinations', value: destinations.size },
+              { label: 'Days planned', value: totalDays, },
+              { label: 'Latest trip', value: formatSavedOn(trips[0].created_at) || '—', small: true },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
-                <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-slate-500">
-                  <s.Icon className="h-3 w-3 text-sky-300" />
-                  {s.label}
+              <div key={s.label} className="rounded-xl border border-line bg-surface px-5 py-4">
+                <p className="text-[13px] text-ink-soft">{s.label}</p>
+                <p
+                  className={`mt-1.5 font-medium tabular-nums text-ink ${
+                    s.small ? 'text-[16px] leading-[28px]' : 'text-[28px] leading-[28px]'
+                  }`}
+                >
+                  {s.value}
                 </p>
-                <p className={`font-semibold text-white ${s.small ? 'text-[15px]' : 'text-[26px] tracking-tight'}`}>{s.value}</p>
               </div>
             ))}
           </div>
         )}
 
         {error && (
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-4 py-3 text-xs text-red-300 mb-6 flex items-center justify-between gap-3">
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-negative/25 bg-negative/[0.05] px-4 py-3 text-[13px] text-negative">
             <span>{error}</span>
-            <button onClick={load} className="font-bold uppercase tracking-widest text-[10px] hover:text-white">Retry</button>
+            <button
+              onClick={load}
+              className="shrink-0 rounded-lg border border-negative/30 px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-negative/10"
+            >
+              Retry
+            </button>
           </div>
         )}
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2.5 py-24 text-slate-500">
+          <div className="flex items-center justify-center gap-2.5 py-24 text-ink-muted">
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-[11px]">Loading your trips…</span>
+            <span className="text-[13px]">Loading your trips</span>
           </div>
         ) : !trips || trips.length === 0 ? (
-          <div className="flat-card p-10 text-center">
-            <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-sky-300">
-              <Compass className="h-6 w-6" />
-            </div>
-            <h3 className="mb-2 text-[19px] font-semibold text-white">No saved trips yet</h3>
-            <p className="mx-auto mb-6 max-w-md text-[13.5px] leading-relaxed text-slate-400">
-              Plan your first journey and it will be archived here automatically — day-by-day schedule, costs,
-              transport and local insights included.
+          <div className="max-w-xl rounded-2xl border border-line bg-surface p-8 sm:p-10">
+            <h2 className="text-[20px] font-medium text-ink">No saved trips yet</h2>
+            <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
+              Plan your first journey and it will be archived here automatically — day-by-day schedule,
+              costs, transport and local insights included.
             </p>
             <button
               onClick={() => navigate('/app')}
-              className="btn-accent inline-flex items-center gap-2 rounded-full px-6 py-3 text-[13px] font-medium"
+              className="btn-accent mt-6 inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-medium"
             >
               <Plus className="h-4 w-4" />
               Plan your first trip
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-            {trips.map((trip, i) => (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {trips.map((trip) => (
               <TripCard
                 key={trip.id}
                 trip={trip}
-                index={i}
                 onOpen={(id) => navigate(`/app?trip=${id}`)}
                 onDelete={onDelete}
               />

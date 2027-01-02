@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Luggage, Receipt, Sun, Thermometer } from 'lucide-react';
+import { Luggage, Receipt, Sun, Thermometer } from 'lucide-react';
 import type { WeatherData } from '../App';
 import {
   BUDGET_TIERS,
@@ -65,17 +65,6 @@ function readStringArray(key: string): string[] {
 function destinationKey(destination: string, prefix: string): string {
   return `${prefix}${(destination || 'destination').trim().toLowerCase() || 'destination'}`;
 }
-
-// ---------------------------------------------------------------------------
-// Category render metadata
-// ---------------------------------------------------------------------------
-
-const CATEGORY_META: Record<PackCategory, { accent: string; dot: string }> = {
-  Essentials: { accent: 'text-sky-300', dot: 'bg-sky-400' },
-  Clothing: { accent: 'text-sky-300', dot: 'bg-sky-400' },
-  'Tech/Health': { accent: 'text-sky-300', dot: 'bg-sky-400' },
-  Docs: { accent: 'text-slate-300', dot: 'bg-slate-700' },
-};
 
 // ---------------------------------------------------------------------------
 // Component
@@ -147,12 +136,6 @@ export default function SmartPackTracker({
   const spent = Number.isFinite(spentNum) && spentNum > 0 ? spentNum : 0;
   const remaining = totalHigh - spent;
   const spentPct = totalHigh > 0 ? Math.min(100, Math.round((spent / totalHigh) * 100)) : 0;
-  const barColor =
-    spentPct < 60
-      ? 'bg-gradient-to-r from-slate-500 to-sky-400'
-      : spentPct <= 85
-        ? 'bg-gradient-to-r from-sky-400 to-orange-400'
-        : 'bg-gradient-to-r from-slate-500 to-slate-500';
   const statusLabel = remaining >= 0 ? 'On track' : 'Over budget';
 
   // ---- Grouped categories for rendering ------------------------------------
@@ -167,74 +150,65 @@ export default function SmartPackTracker({
   }, [packItems]);
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       {/* ============================== SMART PACK ============================== */}
-      <div className="flat-card p-6 relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-36 h-36 bg-sky-400/10 blur-3xl rounded-full pointer-events-none"></div>
-        <div className="flex items-start justify-between gap-4 mb-5 relative z-10">
+      <section className="flat-card flex flex-col p-6" aria-labelledby="pack-title">
+        <div className="mb-4 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400/25 to-sky-400/10 border border-sky-400/20 flex items-center justify-center shrink-0">
-              <Luggage className="w-5 h-5 text-sky-300" />
-            </div>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink-muted">
+              <Luggage className="h-4 w-4" />
+            </span>
             <div>
-              <h3 className="text-white font-bold tracking-wide leading-tight">Smart Pack</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+              <h3 id="pack-title" className="text-[16px] font-medium leading-tight text-ink">Smart pack</h3>
+              <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">
                 Based on {typicalRange}
-                {weather?.conditions_summary ? ` • ${weather.conditions_summary}` : ''}
+                {weather?.conditions_summary ? ` · ${weather.conditions_summary}` : ''}
               </p>
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Packed</div>
-            <div className="text-sm font-bold text-white">
+          <div className="shrink-0 text-right">
+            <p className="text-[12px] text-ink-muted">Packed</p>
+            <p className="text-[14px] font-medium tabular-nums text-ink">
               {packedCount}
-              <span className="text-slate-500">/{packItems.length}</span>
-            </div>
+              <span className="text-ink-muted"> / {packItems.length}</span>
+            </p>
           </div>
         </div>
 
         {/* Progress bar */}
-        <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden mb-5 relative z-10">
+        <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-raised">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-sky-400 via-sky-400 to-sky-400 transition-all duration-500"
-            style={{ width: `${packedPct}%` }}
-          ></div>
+            className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-nice"
+            style={{ transform: `scaleX(${packedPct / 100})` }}
+          />
         </div>
 
         {/* Grouped checklist */}
-        <div className="space-y-5 relative z-10 max-h-[340px] overflow-y-auto pr-1 custom-scrollbar">
+        <div className="max-h-[340px] space-y-5 overflow-y-auto pr-1">
           {PACK_CATEGORY_ORDER.filter((cat) => (grouped.get(cat)?.length ?? 0) > 0).map((cat) => (
             <div key={cat}>
-              <div className={`text-[10px] font-bold uppercase tracking-widest mb-2 flex items-center gap-2 ${CATEGORY_META[cat].accent}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${CATEGORY_META[cat].dot}`}></span>
-                {cat}
-              </div>
-              <div className="space-y-1.5">
+              <p className="mb-2 text-[12px] font-medium text-ink-soft">{cat}</p>
+              <div className="space-y-1">
                 {grouped.get(cat)?.map((item) => {
                   const isChecked = checked.includes(item.id);
                   return (
                     <label
                       key={item.id}
-                      className={`flex items-start gap-3 px-3 py-2 rounded-xl border transition-all duration-300 cursor-pointer group/row ${
-                        isChecked
-                          ? 'bg-sky-400/[0.06] border-sky-400/20'
-                          : 'bg-white/[0.02] border-white/[0.05] hover:bg-white/[0.05] hover:border-white/10'
-                      }`}
+                      className="flex min-h-[36px] cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 transition-colors duration-150 hover:bg-raised"
                     >
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => toggleItem(item.id)}
-                        className="mt-0.5 w-4 h-4 rounded accent-primary cursor-pointer shrink-0"
+                        className="h-4 w-4 shrink-0 cursor-pointer accent-accent"
                       />
                       <span
-                        className={`text-xs leading-relaxed transition-colors duration-300 ${
-                          isChecked ? 'text-slate-500 line-through' : 'text-slate-200 group-hover/row:text-white'
+                        className={`text-[14px] leading-snug transition-colors duration-150 ${
+                          isChecked ? 'text-ink-muted line-through' : 'text-ink-soft'
                         }`}
                       >
                         {item.label}
                       </span>
-                      {isChecked && <Check className="w-3.5 h-3.5 text-sky-300 ml-auto shrink-0 mt-0.5" />}
                     </label>
                   );
                 })}
@@ -242,77 +216,74 @@ export default function SmartPackTracker({
             </div>
           ))}
           {packItems.length === 0 && (
-            <p className="text-xs text-slate-500 italic">Weather intelligence is still syncing — pack smart essentials first.</p>
+            <p className="text-[13px] text-ink-muted">
+              No packing list yet — weather data is not available for this trip.
+            </p>
           )}
         </div>
 
-        {/* Footer chips */}
-        <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap gap-2 relative z-10">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-400 bg-white/[0.04] border border-white/[0.06] rounded-full px-3 py-1.5">
-            <Sun className="w-3 h-3 text-sky-300" />
-            Best times: {(weather?.best_times && weather.best_times.length > 0 ? weather.best_times.join(' • ') : '—')}
+        {/* Footer meta */}
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-[12px] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <Sun className="h-3.5 w-3.5" />
+            Best times: {(weather?.best_times && weather.best_times.length > 0 ? weather.best_times.join(' · ') : '—')}
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-400 bg-white/[0.04] border border-white/[0.06] rounded-full px-3 py-1.5">
-            <Thermometer className="w-3 h-3 text-slate-300" />
+          <span className="inline-flex items-center gap-1.5">
+            <Thermometer className="h-3.5 w-3.5" />
             Expected: {typicalRange}
           </span>
         </div>
-      </div>
+      </section>
 
       {/* ============================ FX BUDGET TRACKER ============================ */}
-      <div className="flat-card p-6 relative overflow-hidden">
-        <div className="absolute -bottom-12 -left-12 w-36 h-36 bg-sky-400/10 blur-3xl rounded-full pointer-events-none"></div>
-        <div className="flex items-start justify-between gap-4 mb-5 relative z-10">
+      <section className="flat-card flex flex-col p-6" aria-labelledby="budget-title">
+        <div className="mb-5 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400/25 to-slate-500/10 border border-sky-400/20 flex items-center justify-center shrink-0">
-              <Receipt className="w-5 h-5 text-sky-300" />
-            </div>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink-muted">
+              <Receipt className="h-4 w-4" />
+            </span>
             <div>
-              <h3 className="text-white font-bold tracking-wide leading-tight">Budget Tracker</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">{name}</p>
+              <h3 id="budget-title" className="text-[16px] font-medium leading-tight text-ink">Budget tracker</h3>
+              <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">{name}</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-sky-300 bg-sky-400/10 border border-sky-400/25 rounded-full px-3 py-1.5 whitespace-nowrap shrink-0">
-            Tier: {tier}
-          </span>
+          <span className="shrink-0 whitespace-nowrap text-[13px] text-ink-muted">Tier: {tier}</span>
         </div>
 
         {/* Trip totals */}
-        <div className="grid grid-cols-3 gap-2 mb-4 relative z-10">
-          <div className="bg-white/[0.03] border border-white/[0.05] rounded-xl px-3 py-2.5">
-            <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1">Total Est</div>
-            <div className="text-[11px] font-bold text-white leading-tight whitespace-nowrap overflow-hidden text-ellipsis">{priceRange}</div>
+        <div className="grid grid-cols-3 gap-4 border-y border-line-soft py-4">
+          <div className="min-w-0">
+            <p className="text-[12px] text-ink-muted">Total estimate</p>
+            <p className="mt-1 truncate text-[14px] font-medium leading-snug tabular-nums text-ink" title={priceRange}>
+              {priceRange}
+            </p>
           </div>
-          <div className="bg-white/[0.03] border border-white/[0.05] rounded-xl px-3 py-2.5">
-            <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1">Per Day</div>
-            <div className="text-[11px] font-bold text-white leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
-              {fmt(perDayLow)} - {fmt(perDayHigh)}
-            </div>
+          <div className="min-w-0">
+            <p className="text-[12px] text-ink-muted">Per day</p>
+            <p className="mt-1 truncate text-[14px] font-medium leading-snug tabular-nums text-ink">
+              {fmt(perDayLow)} – {fmt(perDayHigh)}
+            </p>
           </div>
-          <div className="bg-white/[0.03] border border-white/[0.05] rounded-xl px-3 py-2.5">
-            <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1">Per Person/Day</div>
-            <div className="text-[11px] font-bold text-white leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
-              {fmt(perDayLow)} - {fmt(perDayHigh)}
-            </div>
+          <div className="min-w-0">
+            <p className="text-[12px] text-ink-muted">Per person / day</p>
+            <p className="mt-1 truncate text-[14px] font-medium leading-snug tabular-nums text-ink">
+              {fmt(perDayLow)} – {fmt(perDayHigh)}
+            </p>
           </div>
         </div>
 
         {/* Per-category daily ranges (in local currency) */}
-        <div className="space-y-1 mb-5 relative z-10">
-          {(Object.keys(COST_CATEGORY_LABELS) as CostCategory[]).map((cat, idx) => {
+        <div className="mb-5 mt-2">
+          {(Object.keys(COST_CATEGORY_LABELS) as CostCategory[]).map((cat) => {
             const [catLow, catHigh] = costTiers[cat];
-            const dotColors = ['bg-sky-400', 'bg-slate-600', 'bg-sky-400', 'bg-sky-400', 'bg-slate-700', 'bg-slate-700', 'bg-slate-700'];
             return (
               <div
                 key={cat}
-                className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.03] hover:bg-white/[0.04] hover:border-white/[0.08] transition-all duration-300"
+                className="flex items-center justify-between gap-3 border-b border-line-soft py-1.5 last:border-0"
               >
-                <span className="flex items-center gap-2 text-[11px] text-slate-400 font-medium">
-                  <span className={`w-1.5 h-1.5 rounded-full ${dotColors[idx % dotColors.length]}`}></span>
-                  {COST_CATEGORY_LABELS[cat]}
-                </span>
-                <span className="text-[11px] font-bold text-slate-100 tabular-nums">
-                  {fmt(Math.round(catLow * multiplier))} - {fmt(Math.round(catHigh * multiplier))}
+                <span className="text-[13px] text-ink-soft">{COST_CATEGORY_LABELS[cat]}</span>
+                <span className="shrink-0 text-[13px] font-medium tabular-nums text-ink">
+                  {fmt(Math.round(catLow * multiplier))} – {fmt(Math.round(catHigh * multiplier))}
                 </span>
               </div>
             );
@@ -320,20 +291,21 @@ export default function SmartPackTracker({
         </div>
 
         {/* Spent tracker */}
-        <div className="relative z-10 bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4">
-          <div className="flex items-center justify-between mb-3">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Spent so far ({code})</label>
+        <div className="rounded-xl border border-line bg-paper p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <label htmlFor="spent-so-far" className="text-[13px] font-medium text-ink-soft">
+              Spent so far ({code})
+            </label>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full ${
-                remaining >= 0 ? 'text-slate-300 bg-slate-600/10 border border-white/20' : 'text-slate-300 bg-slate-700/10 border border-white/20'
-              }`}
+              className={`text-[12px] font-medium ${remaining >= 0 ? 'text-positive' : 'text-negative'}`}
             >
               {statusLabel}
             </span>
           </div>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="text-sm text-slate-400 font-semibold">{symbol}</span>
+          <div className="mb-3 flex items-center gap-2">
+            <span className="text-[14px] text-ink-muted">{symbol}</span>
             <input
+              id="spent-so-far"
               type="number"
               min={0}
               step={multiplier < 1 ? 0.1 : 1}
@@ -341,7 +313,7 @@ export default function SmartPackTracker({
               value={spentText}
               placeholder="0"
               onChange={(e) => setSpentText(e.target.value)}
-              className="w-full bg-[#0c0e12] border border-white/10 rounded-xl px-3 py-2 text-sm font-bold text-white focus:border-sky-400/50 focus:outline-none transition-all duration-300 tabular-nums"
+              className="field h-10 w-full px-3 text-[14px] font-medium tabular-nums text-ink outline-none"
             />
           </div>
           <input
@@ -351,37 +323,42 @@ export default function SmartPackTracker({
             step={multiplier < 1 ? 0.1 : 1}
             value={Math.min(spent, totalHigh)}
             onChange={(e) => setSpentText(e.target.value)}
-            className="w-full accent-teal-400 cursor-pointer"
+            className="w-full cursor-pointer"
             aria-label="Amount spent so far"
           />
-          <div className="flex items-center justify-between mt-3 gap-3">
+          <div className="mt-4 flex items-end justify-between gap-3">
             <div>
-              <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Remaining</div>
-              <div className={`text-sm font-bold tabular-nums ${remaining >= 0 ? 'text-white' : 'text-slate-300'}`}>
-                {remaining < 0 ? '-' : ''}
+              <p className="text-[12px] text-ink-muted">Remaining</p>
+              <p className={`mt-0.5 text-[16px] font-medium tabular-nums ${remaining >= 0 ? 'text-ink' : 'text-negative'}`}>
+                {remaining < 0 ? '−' : ''}
                 {fmt(Math.abs(remaining))}
-              </div>
+              </p>
             </div>
             {groupSize > 1 && (
               <div className="text-right">
-                <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Group total ({groupSize})</div>
-                <div className="text-sm font-bold text-sky-300 tabular-nums">{fmt(Math.round(spent * groupSize))}</div>
+                <p className="text-[12px] text-ink-muted">Group total ({groupSize})</p>
+                <p className="mt-0.5 text-[16px] font-medium tabular-nums text-accent">
+                  {fmt(Math.round(spent * groupSize))}
+                </p>
               </div>
             )}
           </div>
-          <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden mt-3">
-            <div className={`h-full rounded-full transition-all duration-500 ${barColor}`} style={{ width: `${spentPct}%` }}></div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised">
+            <div
+              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-nice ${
+                remaining >= 0 ? 'bg-accent' : 'bg-negative'
+              }`}
+              style={{ transform: `scaleX(${spentPct / 100})` }}
+            />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="mt-4 pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 relative z-10">
-          <span className="text-[10px] text-slate-500 font-medium">
-            1 USD ≈ {multiplier} {code}
-          </span>
-          <span className="text-[10px] text-slate-600 italic">Rates approx, no API</span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[12px] text-ink-muted">
+          <span>1 USD ≈ {multiplier} {code}</span>
+          <span>Indicative rates</span>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

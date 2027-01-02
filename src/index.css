@@ -1,32 +1,62 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ===== XPLORA — Apple × Google Developers design tokens =====
-   Surfaces are near-black and quiet (Apple). One blue accent carries every
-   interactive affordance (Google Developers). Hairlines replace heavy borders,
-   and type does the hierarchy work. */
+/* ===== XPLORA design tokens =====
+   World: an atlas on a desk in window light — warm paper, ink and one
+   stamp-red accent. The dark palette is the same desk after dusk: warm ink
+   paper, parchment text, and the lamp on the accent. */
 
 :root {
-  --accent: #1a73e8;
-  --accent-light: #8ab4f8;
-  --accent-dark: #174ea6;
+  color-scheme: light;
 
-  --bg-deep: #000000;
-  --bg-base: #0a0a0b;
-  --bg-card: #161617;
-  --bg-raised: #1d1d1f;
+  --paper-rgb: 247 244 238;
+  --surface-rgb: 253 251 247;
+  --raised-rgb: 239 233 223;
+  --field-rgb: 255 255 255;
 
-  --hairline: rgba(255, 255, 255, 0.10);
-  --hairline-soft: rgba(255, 255, 255, 0.06);
+  --ink-rgb: 31 27 22;
+  --ink-soft-rgb: 94 85 74;
+  --ink-muted-rgb: 116 105 93;
 
-  --text-primary: #f5f5f7;
-  --text-secondary: #a1a1a6;
-  --text-tertiary: #86868b;
+  --line-rgb: 31 27 22;
 
-  --nav-h: 48px;
+  --accent-rgb: 168 70 31;
+  --accent-hover-rgb: 143 58 25;
+  --accent-soft-rgb: 245 231 222;
+  --accent-contrast: #ffffff;
+
+  --positive-rgb: 22 163 74;
+  --negative-rgb: 220 38 38;
+  --warning-rgb: 180 83 9;
+
+  --nav-h: 56px;
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --paper-rgb: 21 18 14;
+  --surface-rgb: 29 25 21;
+  --raised-rgb: 41 35 28;
+  --field-rgb: 36 31 25;
+
+  --ink-rgb: 244 238 228;
+  --ink-soft-rgb: 199 187 171;
+  --ink-muted-rgb: 163 149 130;
+
+  --line-rgb: 244 238 228;
+
+  --accent-rgb: 217 119 74;
+  --accent-hover-rgb: 231 138 95;
+  --accent-soft-rgb: 59 38 27;
+  --accent-contrast: #1a130e;
+
+  --positive-rgb: 74 190 120;
+  --negative-rgb: 248 113 113;
+  --warning-rgb: 234 179 8;
 }
 
 * {
@@ -36,40 +66,51 @@
 }
 
 html {
-  scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  background-color: rgb(var(--paper-rgb));
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: var(--bg-deep);
-  color: var(--text-primary);
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
-  font-size: 17px;
-  line-height: 1.47;
-  letter-spacing: -0.011em;
+  -webkit-tap-highlight-color: transparent;
+  background-color: rgb(var(--paper-rgb));
+  color: rgb(var(--ink-rgb));
+  font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: 0;
   overflow-x: hidden;
 }
 
 h1, h2, h3, h4 {
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
-  letter-spacing: -0.028em;
-  line-height: 1.06;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.2;
 }
 
-/* Page background — Apple's pure-black stage with one very soft blue bloom
-   at the top. No drifting orbs, no colour noise. */
+.font-display {
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+}
+
+.font-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* One icon weight across the whole product */
+.lucide {
+  stroke-width: 1.5;
+}
+
 .main-gradient {
-  position: relative;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(26, 115, 232, 0.10) 0%, transparent 70%),
-    var(--bg-deep);
+  background-color: rgb(var(--paper-rgb));
   min-height: 100vh;
 }
 
-/* Quiet Apple-style scrollbar */
+/* Quiet scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -78,66 +119,16 @@ h1, h2, h3, h4 {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--ink-rgb) / 0.18);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: rgb(var(--ink-rgb) / 0.30);
   background-clip: content-box;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(138, 180, 248, 0.3);
-  border-radius: 999px;
-}
-
-/* ===== Motion ===== */
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(24px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in {
-  animation: fadeInUp 0.8s cubic-bezier(0.28, 0.11, 0.32, 1) forwards;
-}
-
-@keyframes fadeInScale {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: scale(1); }
-}
-.animate-scale-in {
-  animation: fadeInScale 0.6s cubic-bezier(0.28, 0.11, 0.32, 1) forwards;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
-}
-.animate-float {
-  animation: float 7s ease-in-out infinite;
-}
-
-@keyframes pulse-soft {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.75; }
-}
-.animate-pulse-soft {
-  animation: pulse-soft 4s ease-in-out infinite;
-}
-
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.animate-spin-slow {
-  animation: spin-slow 3s linear infinite;
-}
-
-/* ===== Utilities ===== */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -147,14 +138,14 @@ h1, h2, h3, h4 {
 }
 
 ::selection {
-  background: rgba(26, 115, 232, 0.45);
-  color: #ffffff;
+  background: rgb(var(--accent-soft-rgb));
+  color: rgb(var(--ink-rgb));
 }
 
 *:focus-visible {
-  outline: 2px solid var(--accent-light);
-  outline-offset: 3px;
-  border-radius: 4px;
+  outline: 2px solid rgb(var(--accent-rgb));
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 a {
@@ -162,45 +153,61 @@ a {
   text-decoration: none;
 }
 
-/* Infinite destination marquee */
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-.animate-marquee {
-  animation: marquee 40s linear infinite;
-}
-.animate-marquee:hover {
-  animation-play-state: paused;
+img {
+  max-width: 100%;
 }
 
-.marquee-mask {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+/* Tabular figures for every displayed number */
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Legibility over imagery */
-.text-on-image {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 2px 20px rgba(0, 0, 0, 0.55);
+/* ===== Landing hero place reel ===== */
+.hero-slide {
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
-/* Apple-style hairline divider that fades at both ends */
-.hairline-x {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.12) 18%,
-    rgba(255, 255, 255, 0.12) 82%,
-    transparent
-  );
+.hero-slide-active {
+  opacity: 1;
+  animation: hero-drift 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Small caps utility label (Google Developers eyebrows) */
-.eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent-light);
+@keyframes hero-drift {
+  from {
+    transform: scale(1.03);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+
+.place-caption {
+  animation: place-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes place-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide-active {
+    animation: none;
+    transform: scale(1.03);
+  }
+  .hero-slide {
+    transition-duration: 0.001ms;
+  }
+  .place-caption {
+    animation: none;
+  }
 }

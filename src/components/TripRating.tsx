@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Star, Send, BarChart3 } from 'lucide-react';
+import { Star, Send } from 'lucide-react';
 
 import { API_BASE_URL } from '../utils/apiBase';
 
@@ -52,65 +52,92 @@ export default function TripRating({ destination, origin, tripTitle }: Props) {
   };
 
   return (
-    <div className="flat-card space-y-5 p-6">
+    <section className="flat-card space-y-5 p-6" aria-labelledby="rating-title">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
-          <Star className="h-4 w-4 text-sky-300" />
-        </div>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink-muted">
+          <Star className="h-4 w-4" />
+        </span>
         <div>
-          <h3 className="text-[13px] font-medium text-white">Rate this itinerary</h3>
-          <p className="text-[11px] text-slate-500">Your feedback fine-tunes future trips.</p>
+          <h3 id="rating-title" className="text-[16px] font-medium text-ink">Rate this itinerary</h3>
+          <p className="text-[13px] text-ink-soft">Your feedback shapes future trips.</p>
         </div>
       </div>
 
       {stats && stats.count > 0 && (
-        <div className="flex flex-wrap items-center gap-5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3.5">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-paper p-4">
           <div className="flex items-center gap-2">
-            <span className="text-[22px] font-semibold text-white">{stats.avg.toFixed(1)}</span>
-            <Star className="w-4 h-4 fill-sky-400 text-sky-300" />
-            <span className="text-xs text-slate-400">({stats.count} ratings)</span>
+            <span className="text-[24px] font-medium leading-none tabular-nums text-ink">{stats.avg.toFixed(1)}</span>
+            <Star className="h-4 w-4 fill-accent text-accent" />
+            <span className="text-[13px] text-ink-muted">
+              {stats.count} {stats.count === 1 ? 'rating' : 'ratings'}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            {[5,4,3,2,1].map(s => (
-              <span key={s} className="text-[10px] text-slate-500">{s}★ {stats.distribution[String(s)] || 0}</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {[5, 4, 3, 2, 1].map(s => (
+              <span key={s} className="inline-flex items-center gap-1 text-[12px] tabular-nums text-ink-muted">
+                <span>{s}</span>
+                <Star className="h-3 w-3 text-ink-muted" />
+                <span className="text-ink-soft">{stats.distribution[String(s)] || 0}</span>
+              </span>
             ))}
           </div>
-          <span className="ml-auto flex items-center gap-1 text-[10px] text-slate-500"><BarChart3 className="w-3 h-3" /> Live social proof</span>
         </div>
       )}
 
       <div className="space-y-3">
-        <div className="flex gap-1.5">
-          {[1,2,3,4,5].map(n => (
-            <button key={n} onClick={() => setRating(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
-              className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 transition-colors hover:border-white/20">
-              <Star className={`w-7 h-7 ${n <= (hover || rating) ? 'fill-sky-400 text-sky-300' : 'text-slate-700'}`} />
+        <div className="flex gap-1.5" role="group" aria-label="Choose a rating">
+          {[1, 2, 3, 4, 5].map(n => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setRating(n)}
+              onMouseEnter={() => setHover(n)}
+              onMouseLeave={() => setHover(0)}
+              aria-label={`Rate ${n} out of 5`}
+              aria-pressed={rating === n}
+              className="rounded-lg p-2 transition-colors duration-150 hover:bg-raised"
+            >
+              <Star className={`h-6 w-6 ${n <= (hover || rating) ? 'fill-accent text-accent' : 'text-ink-muted'}`} />
             </button>
           ))}
         </div>
-        <textarea value={feedback} onChange={e=>setFeedback(e.target.value)} placeholder="What did you love or want improved? (optional)"
-          className="field w-full p-3 text-[13px] outline-none" rows={2} />
-        <button onClick={submit} disabled={submitting || rating===0}
-          className="btn-accent flex items-center gap-2 rounded-lg px-5 py-2.5 text-[12px] font-medium disabled:opacity-40">
-          <Send className="w-4 h-4" /> {submitting ? 'Submitting…' : submitted ? 'Thank you' : 'Submit rating'}
+        <textarea
+          value={feedback}
+          onChange={e => setFeedback(e.target.value)}
+          placeholder="What worked well or what could improve? (optional)"
+          className="field w-full p-3 text-[14px] leading-relaxed outline-none"
+          rows={2}
+        />
+        <button
+          type="button"
+          onClick={submit}
+          disabled={submitting || rating === 0}
+          className="btn-accent inline-flex h-10 items-center gap-2 rounded-lg px-4 text-[14px] font-medium disabled:cursor-not-allowed"
+        >
+          <Send className="h-4 w-4" />
+          {submitting ? 'Submitting' : submitted ? 'Submitted' : 'Submit rating'}
         </button>
-        {submitted && <p className="text-xs text-slate-300 font-medium">Thanks! Your rating powers the RLHF loop for future itineraries.</p>}
+        {submitted && <p className="text-[13px] text-ink-soft">Thanks — your rating is saved.</p>}
       </div>
 
       {recent.length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-white/5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Recent ratings</p>
-          {recent.slice(0,3).map((r:RecentRating,i:number)=>(
-            <div key={i} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-              <div className="flex items-center gap-2">
-                <span className="flex">{Array.from({length:5}).map((_,k)=><Star key={k} className={`w-3 h-3 ${k < r.rating ? 'fill-sky-400 text-sky-300' : 'text-slate-700'}`} />)}</span>
-                <span className="text-[11px] text-slate-300">{r.feedback || '—'}</span>
-                <span className="text-[10px] text-slate-500 ml-auto">{new Date(r.created_at).toLocaleDateString()}</span>
-              </div>
+        <div className="space-y-3 border-t border-line pt-4">
+          <p className="text-[13px] font-medium text-ink-soft">Recent ratings</p>
+          {recent.slice(0, 3).map((r: RecentRating, i: number) => (
+            <div key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line bg-paper p-3.5">
+              <span className="flex shrink-0">
+                {Array.from({ length: 5 }).map((_, k) => (
+                  <Star key={k} className={`h-3.5 w-3.5 ${k < r.rating ? 'fill-accent text-accent' : 'text-ink-muted/40'}`} />
+                ))}
+              </span>
+              <span className="min-w-0 flex-1 text-[13px] text-ink-soft">{r.feedback || '—'}</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-ink-muted">
+                {new Date(r.created_at).toLocaleDateString()}
+              </span>
             </div>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

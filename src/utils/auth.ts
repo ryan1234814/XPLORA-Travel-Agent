@@ -80,6 +80,13 @@ export function apiError(err: unknown): string {
   return `Request failed (${ax.response.status})`;
 }
 
+/** Only allow redirects back into the app, never to another origin. */
+export function safeNextPath(raw: string | null | undefined, fallback = '/app'): string {
+  const value = (raw || '').trim();
+  if (!value.startsWith('/') || value.startsWith('//')) return fallback;
+  return value;
+}
+
 /** Loads the signed-in user from the cookie session. Always resolves. */
 export async function refreshAuth(): Promise<AuthUser | null> {
   try {

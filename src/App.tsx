@@ -22,8 +22,6 @@ import {
   Bus,
   Clock,
   Navigation,
-  Zap,
-  Award,
   ShieldCheck,
   Info,
   X,
@@ -34,16 +32,18 @@ import {
   Landmark,
   Globe,
   Shield,
-  Sparkles,
-  Smile,
+  Compass,
+  BookOpen,
+  Flower2,
+  Bird,
   Thermometer,
   Footprints,
   Flame,
   AlertCircle,
   LayoutDashboard,
-  LogIn
+  LogIn,
+  Loader2,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import BrandMark from './components/BrandMark';
 
@@ -260,11 +260,32 @@ const interestsOptions = [
   { id: 'Sports', icon: <Dumbbell className="w-4 h-4" /> },
   { id: 'Architecture', icon: <Landmark className="w-4 h-4" /> },
   { id: 'Music & Festivals', icon: <Music className="w-4 h-4" /> },
-  { id: 'Wildlife', icon: <Sparkles className="w-4 h-4" /> },
-  { id: 'Spirituality', icon: <Smile className="w-4 h-4" /> }
+  { id: 'Wildlife', icon: <Bird className="h-4 w-4" /> },
+  { id: 'Spirituality', icon: <Flower2 className="h-4 w-4" /> }
 ];
 
 const budgetTiers = ["Essential", "Premier", "Elite", "Legendary"];
+
+/** Quiet section card used inside the local guide modal. */
+function BriefCard({ title, items, wide }: { title: string; items: string[]; wide?: boolean }) {
+  return (
+    <section className={`rounded-xl border border-line bg-paper p-5 ${wide ? 'md:col-span-2' : ''}`}>
+      <h3 className="text-[14px] font-medium text-ink">{title}</h3>
+      {items.length > 0 ? (
+        <ul className="mt-3 space-y-2.5">
+          {items.map((ins, idx) => (
+            <li key={idx} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-soft">
+              <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-muted" />
+              <span>{ins}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-[13px] text-ink-muted">No details available.</p>
+      )}
+    </section>
+  );
+}
 
 function App() {
   const [destination, setDestination] = useState('');
@@ -506,7 +527,7 @@ function App() {
   };
 
   const fieldErrorClass = (field: string) => fieldErrors[field]
-    ? 'border-red-500/60 focus:border-red-500/80 focus:bg-red-500/[0.06] focus:shadow-[0_0_20px_rgba(239,68,68,0.08)]'
+    ? 'border-negative focus:border-negative'
     : '';
 
   const handleGenerate = async () => {
@@ -689,48 +710,40 @@ function App() {
   };
 
   return (
-    <div className="main-gradient min-h-screen text-slate-200">
-      <>
-      {/* Top Header Bar: branding + view toggle */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-black/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-wide items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+    <div className="main-gradient min-h-screen text-ink">
+      {/* ===== Header ===== */}
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-wide items-center justify-between gap-4 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => navigate('/')}
             title="Back to home"
-            className="group flex items-center gap-2.5 text-left"
+            className="flex items-center gap-2 text-left"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] transition-colors duration-300 group-hover:border-sky-500/40">
-              <BrandMark className="h-4 w-4 text-sky-300" />
-            </span>
-            <span className="hidden flex-col sm:flex">
-              <span className="text-[15px] font-semibold leading-tight tracking-tight text-white">XPLORA</span>
-              <span className="text-[10px] leading-tight text-slate-500">Intelligent Travel Architect</span>
-            </span>
+            <BrandMark className="h-4 w-4 text-accent" />
+            <span className="text-[15px] font-semibold tracking-[-0.01em] text-ink">XPLORA</span>
           </button>
 
-          {/* View mode toggle */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
               <>
                 <Link
                   to="/dashboard"
-                  title="Your dashboard"
-                  className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white md:flex"
+                  className="hidden h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-raised hover:text-ink md:flex"
                 >
-                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  <LayoutDashboard className="h-4 w-4" />
                   My trips
                 </Link>
                 <button
                   onClick={() => navigate('/dashboard')}
                   title={user.email}
-                  className="max-w-[140px] truncate rounded-full border border-sky-500/30 bg-sky-500/12 px-3 py-1.5 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+                  className="hidden max-w-[120px] truncate text-[13px] text-ink-muted transition-colors hover:text-ink sm:block"
                 >
                   {(user.display_name || user.email).split(' ')[0]}
                 </button>
                 <button
                   onClick={async () => { await signOut(); handleReset(); }}
-                  className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-slate-400 transition-colors hover:text-white"
+                  className="hidden h-8 items-center rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-raised hover:text-ink sm:flex"
                 >
                   Sign out
                 </button>
@@ -738,19 +751,18 @@ function App() {
             ) : (
               <button
                 onClick={() => navigate('/login')}
-                className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-slate-200 transition-colors hover:bg-white/[0.09] hover:text-white"
+                className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-raised hover:text-ink"
               >
-                <LogIn className="h-3.5 w-3.5" />
+                <LogIn className="h-4 w-4" />
                 Sign in
               </button>
             )}
 
-            <div className="flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-0.5">
+            <div className="flex items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5">
               <button
                 onClick={() => handleResetAndSwitch('itinerary')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-300 ${viewMode === 'itinerary'
-                  ? 'bg-white text-black'
-                  : 'text-slate-400 hover:text-white'
+                className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                  viewMode === 'itinerary' ? 'bg-raised text-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <BrandMark className="h-3 w-3" />
@@ -758,9 +770,8 @@ function App() {
               </button>
               <button
                 onClick={() => handleResetAndSwitch('ask')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-300 ${viewMode === 'ask'
-                  ? 'bg-white text-black'
-                  : 'text-slate-400 hover:text-white'
+                className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                  viewMode === 'ask' ? 'bg-raised text-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <Search className="h-3 w-3" />
@@ -771,39 +782,41 @@ function App() {
         </div>
       </header>
 
-      {/* Reopened-from-dashboard / unsaved-session context strip */}
+      {/* Saved-trip / unsaved-session context */}
       {viewMode === 'itinerary' && (savedTripBusy || savedTripTitle || (!user && !!itinerary)) && (
-        <div className="mx-auto max-w-wide px-4 sm:px-6 pt-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[0.07] px-4 py-2.5 text-[12px]">
+        <div className="mx-auto max-w-wide px-4 pt-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[13px]">
             {savedTripBusy ? (
               <>
-                <RefreshCcw className="h-3.5 w-3.5 animate-spin text-sky-300" />
-                <span className="text-sky-100">Loading your saved trip…</span>
+                <Loader2 className="h-4 w-4 animate-spin text-ink-muted" />
+                <span className="text-ink-soft">Loading your saved trip</span>
               </>
             ) : savedTripTitle ? (
               <>
-                <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                <span className="truncate font-medium text-sky-100">Viewing saved trip · {savedTripTitle}</span>
+                <LayoutDashboard className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className="truncate text-ink-soft">
+                  Saved trip · <span className="font-medium text-ink">{savedTripTitle}</span>
+                </span>
                 <button
                   onClick={() => { handleReset(); navigate('/app'); }}
-                  className="ml-auto text-[11px] font-medium text-sky-300 transition-colors hover:text-white"
+                  className="ml-auto text-[13px] font-medium text-accent transition-colors hover:text-accent-hover"
                 >
                   Plan a new trip
                 </button>
               </>
             ) : (
               <>
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                <span className="text-slate-200">This trip is not saved to an account yet.</span>
+                <Info className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className="text-ink-soft">This trip is not saved to an account yet.</span>
                 <Link
                   to="/signup"
-                  className="text-[11px] font-medium text-sky-300 transition-colors hover:text-white"
+                  className="font-medium text-accent transition-colors hover:text-accent-hover"
                 >
                   Sign up to keep it
                 </Link>
                 <Link
                   to="/login"
-                  className="text-[11px] font-medium text-slate-400 transition-colors hover:text-white"
+                  className="text-ink-soft transition-colors hover:text-ink"
                 >
                   Sign in
                 </Link>
@@ -813,24 +826,22 @@ function App() {
         </div>
       )}
 
-      {/* Trip Planner — guided three-step wizard on black.
-          Once a trip exists it collapses to a one-line brief so the results
-          own the page; the brief stays one click from being edited. */}
+      {/* ===== Collapsed trip brief ===== */}
       {viewMode === 'itinerary' && itinerary && !plannerOpen && (
         <section className="mx-auto max-w-wide px-4 pt-5 sm:px-6" aria-label="Trip brief">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white/[0.09] bg-[#121213] px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3 sm:px-5">
             <span className="flex min-w-0 items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-              <span className="truncate text-[13px] font-medium text-white">{destination.trim() || 'Trip brief'}</span>
+              <MapPin className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <span className="truncate text-[14px] font-medium text-ink">{destination.trim() || 'Trip brief'}</span>
             </span>
-            <span className="hidden text-[12px] text-slate-500 sm:block">
+            <span className="hidden text-[13px] text-ink-muted sm:block">
               {duration} {duration === 1 ? 'day' : 'days'} · {groupSize} {groupSize === 1 ? 'traveller' : 'travellers'} · {pace} · {budget}
             </span>
             <div className="ml-auto flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => { setPlannerOpen(true); setStep(0); setStepError(null); }}
-                className="rounded-full border border-white/[0.10] px-3.5 py-1.5 text-[11.5px] font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+                className="btn-secondary h-8 px-3 text-[13px] font-medium"
               >
                 Edit brief
               </button>
@@ -838,9 +849,9 @@ function App() {
                 type="button"
                 onClick={handleGenerate}
                 disabled={isLoading}
-                className="btn-accent flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-medium disabled:opacity-50"
+                className="btn-secondary flex h-8 items-center gap-1.5 px-3 text-[13px] font-medium disabled:opacity-50"
               >
-                {isLoading ? <RefreshCcw className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+                {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
                 Regenerate
               </button>
             </div>
@@ -848,19 +859,19 @@ function App() {
         </section>
       )}
 
+      {/* ===== Trip planner ===== */}
       {viewMode === 'itinerary' && (!itinerary || plannerOpen) && (
         <section className="mx-auto max-w-wide px-4 pt-5 sm:px-6" aria-label="Trip planner">
-          <div className="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#121213]">
-            {/* Progress header */}
-            <div className="border-b border-white/[0.07] px-5 pt-5 sm:px-7">
+          <div className="flat-card overflow-hidden">
+            <div className="border-b border-line px-5 pt-5 sm:px-7">
               <div className="mb-4 flex items-baseline justify-between gap-4">
-                <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-sky-300">
+                <p className="text-[13px] text-ink-muted">
                   Step {step + 1} of {STEP_COUNT}
                 </p>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="text-[11px] text-slate-500 transition-colors hover:text-slate-300"
+                  className="text-[13px] text-ink-muted transition-colors hover:text-ink"
                 >
                   Reset
                 </button>
@@ -879,21 +890,21 @@ function App() {
                         className="group w-full pb-3 text-left"
                       >
                         <span
-                          className={`block h-[3px] w-full rounded-full transition-colors duration-300 ${
+                          className={`block h-0.5 w-full rounded-full transition-colors duration-150 ${
                             state === 'current'
-                              ? 'bg-sky-500'
+                              ? 'bg-accent'
                               : state === 'done'
-                                ? 'bg-sky-500/45'
-                                : 'bg-white/[0.10] group-hover:bg-white/20'
+                                ? 'bg-accent/45'
+                                : 'bg-line group-hover:bg-line-strong'
                           }`}
                         />
                         <span
-                          className={`mt-2 hidden truncate text-[11px] transition-colors duration-300 sm:block ${
+                          className={`mt-2 hidden truncate text-[13px] transition-colors duration-150 sm:block ${
                             state === 'current'
-                              ? 'font-medium text-white'
+                              ? 'font-medium text-ink'
                               : state === 'done'
-                                ? 'text-slate-400 group-hover:text-slate-200'
-                                : 'text-slate-600 group-hover:text-slate-400'
+                                ? 'text-ink-soft group-hover:text-ink'
+                                : 'text-ink-muted group-hover:text-ink-soft'
                           }`}
                         >
                           {label}
@@ -905,505 +916,449 @@ function App() {
               </ol>
             </div>
 
-            {/* Step body */}
             <div className="px-5 py-6 sm:px-7 sm:py-7">
               {stepError && (
                 <div
                   role="alert"
-                  className="mb-6 flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/[0.08] px-4 py-3 text-[12.5px] text-red-300"
+                  className="mb-6 flex items-start gap-2.5 rounded-lg border border-negative/25 bg-negative/[0.05] px-4 py-3 text-[13px] text-negative"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{stepError}</span>
                 </div>
               )}
 
-              <AnimatePresence mode="wait">
-                {/* ---------- Step 1 · The journey ---------- */}
-                {step === 0 && (
-                  <motion.div
-                    key="step-0"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.28, ease: [0.28, 0.11, 0.32, 1] }}
-                    className="space-y-6"
-                  >
+              {/* ---------- Step 1 · The journey ---------- */}
+              {step === 0 && (
+                <div className="space-y-6">
+                  <div>
+                    <h2 className="font-display text-[28px] leading-tight text-ink">
+                      Where are you headed?
+                    </h2>
+                    <p className="mt-1.5 text-[14px] text-ink-soft">
+                      A city, a region or a whole country — the agents fill in the details.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <h2 className="text-[19px] font-semibold tracking-tight text-white">
-                        Where are you headed?
-                      </h2>
-                      <p className="mt-1 text-[13px] text-slate-400">
-                        A city, a region or a whole country — the agents will fill in the details.
-                      </p>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="planner-destination" className="mb-1.5 block text-[11px] font-medium text-slate-400">
-                          Destination
-                        </label>
-                        <div className="relative">
-                          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                          <input
-                            id="planner-destination"
-                            type="text"
-                            value={destination}
-                            onChange={(e) => {
-                              setDestination(e.target.value);
-                              if (fieldErrors.destination) setFieldErrors(prev => { const n = {...prev}; delete n.destination; return n; });
-                            }}
-                            placeholder="e.g. Kyoto, Japan"
-                            aria-invalid={!!fieldErrors.destination}
-                            aria-describedby={fieldErrors.destination ? 'err-destination' : undefined}
-                            className={`field w-full py-3 pl-9 pr-3 text-[13.5px] font-medium outline-none ${fieldErrorClass('destination')}`}
-                          />
-                        </div>
-                        {fieldErrors.destination && (
-                          <p id="err-destination" className="mt-1.5 ml-0.5 flex items-center gap-1 text-[11px] text-red-400">
-                            <AlertCircle className="h-3 w-3 shrink-0" /> {fieldErrors.destination}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label htmlFor="planner-origin" className="mb-1.5 block text-[11px] font-medium text-slate-400">
-                          Leaving from <span className="text-slate-600">(optional)</span>
-                        </label>
-                        <div className="relative">
-                          <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                          <input
-                            id="planner-origin"
-                            type="text"
-                            value={origin}
-                            onChange={(e) => setOrigin(e.target.value)}
-                            placeholder="e.g. New Delhi (DEL)"
-                            className="field w-full py-3 pl-9 pr-3 text-[13.5px] outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-6 sm:grid-cols-2">
-                      <div>
-                        <div className="mb-2 flex items-baseline justify-between">
-                          <label htmlFor="planner-duration" className="text-[11px] font-medium text-slate-400">
-                            How many days?
-                          </label>
-                          <span className="text-[13px] font-medium tabular-nums text-sky-300">
-                            {duration} {duration === 1 ? 'day' : 'days'}
-                          </span>
-                        </div>
-                        <input
-                          id="planner-duration"
-                          type="range"
-                          min="1"
-                          max="14"
-                          value={duration}
-                          onChange={(e) => {
-                            setDuration(parseInt(e.target.value));
-                            if (fieldErrors.duration) setFieldErrors(prev => { const n = {...prev}; delete n.duration; return n; });
-                          }}
-                          aria-valuetext={`${duration} days`}
-                          className="w-full cursor-pointer"
-                        />
-                        <div className="mt-1.5 flex justify-between text-[10px] text-slate-600">
-                          <span>1 day</span>
-                          <span>2 weeks</span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="mb-2 flex items-baseline justify-between">
-                          <label htmlFor="planner-group-size" className="text-[11px] font-medium text-slate-400">
-                            Travellers
-                          </label>
-                          <span className="text-[13px] font-medium tabular-nums text-sky-300">{groupSize}</span>
-                        </div>
-                        <input
-                          id="planner-group-size"
-                          type="range"
-                          min="1"
-                          max="12"
-                          value={groupSize}
-                          onChange={(e) => {
-                            setGroupSize(parseInt(e.target.value));
-                            if (fieldErrors.groupSize) setFieldErrors(prev => { const n = {...prev}; delete n.groupSize; return n; });
-                          }}
-                          aria-valuetext={`${groupSize} travellers`}
-                          className="w-full cursor-pointer"
-                        />
-                        <div className="mt-1.5 flex justify-between text-[10px] text-slate-600">
-                          <span>Just me</span>
-                          <span>12 people</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <fieldset>
-                      <legend className="mb-1.5 block text-[11px] font-medium text-slate-400">Travelling as</legend>
-                      <div className="flex flex-wrap gap-2">
-                        {['Solo', 'Couple', 'Family', 'Friends', 'Business'].map((type) => (
-                          <button
-                            key={type}
-                            type="button"
-                            aria-pressed={groupType === type}
-                            onClick={() => {
-                              setGroupType(type);
-                              if (fieldErrors.groupType) setFieldErrors(prev => { const n = {...prev}; delete n.groupType; return n; });
-                            }}
-                            className={`rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all duration-300 ${
-                              groupType === type
-                                ? 'border-sky-500/60 bg-sky-500/15 text-white'
-                                : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200'
-                            }`}
-                          >
-                            {type}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-
-                    <div>
-                      <label htmlFor="planner-dates" className="mb-1.5 block text-[11px] font-medium text-slate-400">
-                        When? <span className="text-slate-600">(optional)</span>
+                      <label htmlFor="planner-destination" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                        Destination
                       </label>
+                      <div className="relative">
+                        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                        <input
+                          id="planner-destination"
+                          type="text"
+                          value={destination}
+                          onChange={(e) => {
+                            setDestination(e.target.value);
+                            if (fieldErrors.destination) setFieldErrors(prev => { const n = {...prev}; delete n.destination; return n; });
+                          }}
+                          placeholder="e.g. Kyoto, Japan"
+                          aria-invalid={!!fieldErrors.destination}
+                          aria-describedby={fieldErrors.destination ? 'err-destination' : undefined}
+                          className={`field h-11 w-full pl-9 pr-3 text-[14px] font-medium outline-none ${fieldErrorClass('destination')}`}
+                        />
+                      </div>
+                      {fieldErrors.destination && (
+                        <p id="err-destination" className="mt-1.5 flex items-center gap-1.5 text-[12px] text-negative">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {fieldErrors.destination}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="planner-origin" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                        Leaving from <span className="font-normal text-ink-muted">(optional)</span>
+                      </label>
+                      <div className="relative">
+                        <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                        <input
+                          id="planner-origin"
+                          type="text"
+                          value={origin}
+                          onChange={(e) => setOrigin(e.target.value)}
+                          placeholder="e.g. New Delhi (DEL)"
+                          className="field h-11 w-full pl-9 pr-3 text-[14px] outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <div>
+                      <div className="mb-2 flex items-baseline justify-between">
+                        <label htmlFor="planner-duration" className="text-[13px] font-medium text-ink-soft">
+                          How many days?
+                        </label>
+                        <span className="tnum text-[13px] font-medium text-ink">
+                          {duration} {duration === 1 ? 'day' : 'days'}
+                        </span>
+                      </div>
                       <input
-                        id="planner-dates"
-                        type="text"
-                        value={travelDates}
-                        onChange={(e) => setTravelDates(e.target.value)}
-                        placeholder="e.g. Spring 2026, or pick exact dates"
-                        className="field w-full px-3.5 py-3 text-[13.5px] outline-none"
+                        id="planner-duration"
+                        type="range"
+                        min="1"
+                        max="14"
+                        value={duration}
+                        onChange={(e) => {
+                          setDuration(parseInt(e.target.value));
+                          if (fieldErrors.duration) setFieldErrors(prev => { const n = {...prev}; delete n.duration; return n; });
+                        }}
+                        aria-valuetext={`${duration} days`}
+                        className="w-full cursor-pointer"
                       />
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <label className="block">
-                          <span className="mb-1 block text-[10px] text-slate-500">From</span>
-                          <input
-                            type="date"
-                            value={startDate}
-                            max={endDate || undefined}
-                            onChange={(e) => handleDatePick('start', e.target.value)}
-                            aria-label="Start date of travel"
-                            className="field w-full px-2.5 py-2 text-[12px] text-slate-200 outline-none"
-                          />
-                        </label>
-                        <label className="block">
-                          <span className="mb-1 block text-[10px] text-slate-500">To</span>
-                          <input
-                            type="date"
-                            value={endDate}
-                            min={startDate || undefined}
-                            onChange={(e) => handleDatePick('end', e.target.value)}
-                            aria-label="End date of travel"
-                            className="field w-full px-2.5 py-2 text-[12px] text-slate-200 outline-none"
-                          />
-                        </label>
+                      <div className="mt-1.5 flex justify-between text-[12px] text-ink-muted">
+                        <span>1 day</span>
+                        <span>2 weeks</span>
                       </div>
                     </div>
-                  </motion.div>
-                )}
 
-                {/* ---------- Step 2 · Your style ---------- */}
-                {step === 1 && (
-                  <motion.div
-                    key="step-1"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.28, ease: [0.28, 0.11, 0.32, 1] }}
-                    className="space-y-7"
-                  >
                     <div>
-                      <h2 className="text-[19px] font-semibold tracking-tight text-white">
-                        What should the trip feel like?
-                      </h2>
-                      <p className="mt-1 text-[13px] text-slate-400">
-                        Pick what matters. These choices shape the places, the pacing and the price.
-                      </p>
+                      <div className="mb-2 flex items-baseline justify-between">
+                        <label htmlFor="planner-group-size" className="text-[13px] font-medium text-ink-soft">
+                          Travellers
+                        </label>
+                        <span className="tnum text-[13px] font-medium text-ink">{groupSize}</span>
+                      </div>
+                      <input
+                        id="planner-group-size"
+                        type="range"
+                        min="1"
+                        max="12"
+                        value={groupSize}
+                        onChange={(e) => {
+                          setGroupSize(parseInt(e.target.value));
+                          if (fieldErrors.groupSize) setFieldErrors(prev => { const n = {...prev}; delete n.groupSize; return n; });
+                        }}
+                        aria-valuetext={`${groupSize} travellers`}
+                        className="w-full cursor-pointer"
+                      />
+                      <div className="mt-1.5 flex justify-between text-[12px] text-ink-muted">
+                        <span>Just me</span>
+                        <span>12 people</span>
+                      </div>
                     </div>
+                  </div>
 
-                    <fieldset>
-                      <legend className="mb-2 text-[11px] font-medium text-slate-400">
-                        Interests <span className="text-slate-600">— choose at least one</span>
-                      </legend>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                        {interestsOptions.map((item) => {
-                          const on = selectedInterests.includes(item.id);
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => toggleInterest(item.id)}
-                              className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12px] font-medium transition-all duration-300 ${
-                                on
-                                  ? 'border-sky-500/60 bg-sky-500/15 text-white'
-                                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200'
-                              }`}
-                            >
-                              <span className={on ? 'text-sky-300' : 'text-slate-500'}>{item.icon}</span>
-                              <span className="truncate">{item.id}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
+                  <fieldset>
+                    <legend className="mb-2 block text-[13px] font-medium text-ink-soft">Travelling as</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {VALID_GROUP_TYPES.map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          aria-pressed={groupType === type}
+                          onClick={() => {
+                            setGroupType(type);
+                            if (fieldErrors.groupType) setFieldErrors(prev => { const n = {...prev}; delete n.groupType; return n; });
+                          }}
+                          className={`choice rounded-lg px-3.5 py-2 text-[13px] font-medium ${groupType === type ? 'choice-on' : ''}`}
+                        >
+                          {type}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
 
-                    <fieldset>
-                      <legend className="mb-2 text-[11px] font-medium text-slate-400">Pace</legend>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {[
-                          { id: 'Relaxed', Icon: Moon, hint: 'Slow mornings' },
-                          { id: 'Moderate', Icon: Footprints, hint: 'A steady rhythm' },
-                          { id: 'Active', Icon: Zap, hint: 'Full days out' },
-                          { id: 'Intense', Icon: Flame, hint: 'Every hour counts' },
-                        ].map((p) => {
-                          const on = pace === p.id;
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => {
-                                setPace(p.id);
-                                if (fieldErrors.pace) setFieldErrors(prev => { const n = {...prev}; delete n.pace; return n; });
-                              }}
-                              className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 transition-all duration-300 ${
-                                on
-                                  ? 'border-sky-500/60 bg-sky-500/15'
-                                  : 'border-white/[0.08] bg-white/[0.03] hover:border-white/20'
-                              }`}
-                            >
-                              <span className="flex items-center gap-1.5">
-                                <p.Icon className={`h-3.5 w-3.5 ${on ? 'text-sky-300' : 'text-slate-500'}`} />
-                                <span className={`text-[12px] font-medium ${on ? 'text-white' : 'text-slate-300'}`}>{p.id}</span>
-                              </span>
-                              <span className="text-[10px] text-slate-500">{p.hint}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
+                  <div>
+                    <label htmlFor="planner-dates" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                      When? <span className="font-normal text-ink-muted">(optional)</span>
+                    </label>
+                    <input
+                      id="planner-dates"
+                      type="text"
+                      value={travelDates}
+                      onChange={(e) => setTravelDates(e.target.value)}
+                      placeholder="e.g. Spring 2026, or pick exact dates"
+                      className="field h-11 w-full px-3.5 text-[14px] outline-none"
+                    />
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="mb-1 block text-[12px] text-ink-muted">From</span>
+                        <input
+                          type="date"
+                          value={startDate}
+                          max={endDate || undefined}
+                          onChange={(e) => handleDatePick('start', e.target.value)}
+                          aria-label="Start date of travel"
+                          className="field w-full px-3 py-2 text-[13px] text-ink outline-none"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[12px] text-ink-muted">To</span>
+                        <input
+                          type="date"
+                          value={endDate}
+                          min={startDate || undefined}
+                          onChange={(e) => handleDatePick('end', e.target.value)}
+                          aria-label="End date of travel"
+                          className="field w-full px-3 py-2 text-[13px] text-ink outline-none"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-                    <fieldset>
-                      <legend className="mb-2 text-[11px] font-medium text-slate-400">Budget tier</legend>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {budgetTiers.map((tier) => {
-                          const on = budget === tier;
-                          return (
-                            <button
-                              key={tier}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => {
-                                setBudget(tier);
-                                if (fieldErrors.budget) setFieldErrors(prev => { const n = {...prev}; delete n.budget; return n; });
-                              }}
-                              className={`rounded-xl border px-3 py-2.5 text-[12px] font-medium transition-all duration-300 ${
-                                on
-                                  ? 'border-sky-500/60 bg-sky-500/15 text-white'
-                                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200'
-                              }`}
-                            >
-                              {tier}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
+              {/* ---------- Step 2 · Your style ---------- */}
+              {step === 1 && (
+                <div className="space-y-7">
+                  <div>
+                    <h2 className="font-display text-[28px] leading-tight text-ink">
+                      What should the trip feel like?
+                    </h2>
+                    <p className="mt-1.5 text-[14px] text-ink-soft">
+                      Pick what matters. These choices shape the places, the pacing and the price.
+                    </p>
+                  </div>
 
-                    <fieldset>
-                      <legend className="mb-2 text-[11px] font-medium text-slate-400">
-                        Food needs <span className="text-slate-600">(optional)</span>
-                      </legend>
-                      <div className="flex flex-wrap gap-2">
-                        {['Vegetarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-free', 'Nut allergy', 'Lactose intolerant', 'No restrictions'].map((item) => {
-                          const on = dietaryRequirements.includes(item);
-                          return (
-                            <button
-                              key={item}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => toggleDietary(item)}
-                              className={`rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-all duration-300 ${
-                                on
-                                  ? 'border-sky-500/60 bg-sky-500/15 text-white'
-                                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200'
-                              }`}
-                            >
-                              {item}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  </motion.div>
-                )}
+                  <fieldset>
+                    <legend className="mb-2 text-[13px] font-medium text-ink-soft">
+                      Interests <span className="font-normal text-ink-muted">— choose at least one</span>
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                      {interestsOptions.map((item) => {
+                        const on = selectedInterests.includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleInterest(item.id)}
+                            className={`choice flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium ${on ? 'choice-on' : ''}`}
+                          >
+                            <span className={on ? 'text-accent' : 'text-ink-muted'}>{item.icon}</span>
+                            <span className="truncate">{item.id}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
 
-                {/* ---------- Step 3 · Finishing touches ---------- */}
-                {step === 2 && (
-                  <motion.div
-                    key="step-2"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.28, ease: [0.28, 0.11, 0.32, 1] }}
-                    className="space-y-7"
-                  >
+                  <fieldset>
+                    <legend className="mb-2 text-[13px] font-medium text-ink-soft">Pace</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[
+                        { id: 'Relaxed', Icon: Moon, hint: 'Slow mornings' },
+                        { id: 'Moderate', Icon: Footprints, hint: 'A steady rhythm' },
+                        { id: 'Active', Icon: Compass, hint: 'Full days out' },
+                        { id: 'Intense', Icon: Flame, hint: 'Every hour counts' },
+                      ].map((p) => {
+                        const on = pace === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => {
+                              setPace(p.id);
+                              if (fieldErrors.pace) setFieldErrors(prev => { const n = {...prev}; delete n.pace; return n; });
+                            }}
+                            className={`choice flex flex-col items-start gap-1 rounded-lg px-3 py-2.5 text-left ${on ? 'choice-on' : ''}`}
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <p.Icon className={`h-4 w-4 ${on ? 'text-accent' : 'text-ink-muted'}`} />
+                              <span className={`text-[13px] font-medium ${on ? 'text-ink' : 'text-ink-soft'}`}>{p.id}</span>
+                            </span>
+                            <span className="text-[12px] text-ink-muted">{p.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <fieldset>
+                    <legend className="mb-2 text-[13px] font-medium text-ink-soft">Budget tier</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {budgetTiers.map((tier) => {
+                        const on = budget === tier;
+                        return (
+                          <button
+                            key={tier}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => {
+                              setBudget(tier);
+                              if (fieldErrors.budget) setFieldErrors(prev => { const n = {...prev}; delete n.budget; return n; });
+                            }}
+                            className={`choice rounded-lg px-3 py-2.5 text-[13px] font-medium ${on ? 'choice-on' : ''}`}
+                          >
+                            {tier}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <fieldset>
+                    <legend className="mb-2 text-[13px] font-medium text-ink-soft">
+                      Food needs <span className="font-normal text-ink-muted">(optional)</span>
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {VALID_DIETARY.map((item) => {
+                        const on = dietaryRequirements.includes(item);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleDietary(item)}
+                            className={`choice rounded-lg px-3 py-1.5 text-[13px] font-medium ${on ? 'choice-on' : ''}`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              )}
+
+              {/* ---------- Step 3 · Finishing touches ---------- */}
+              {step === 2 && (
+                <div className="space-y-7">
+                  <div>
+                    <h2 className="font-display text-[28px] leading-tight text-ink">
+                      Anything else we should know?
+                    </h2>
+                    <p className="mt-1.5 text-[14px] text-ink-soft">
+                      All optional — skip ahead if you are happy with the defaults.
+                    </p>
+                  </div>
+
+                  <fieldset>
+                    <legend className="mb-2 text-[13px] font-medium text-ink-soft">Exploration style</legend>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {[
+                        { id: 'Conservative', icon: <Shield aria-hidden="true" className="h-4 w-4" />, label: 'Familiar', desc: 'Well-trodden, safe zones' },
+                        { id: 'Balanced', icon: <Globe aria-hidden="true" className="h-4 w-4" />, label: 'Balanced', desc: 'A mix of both' },
+                        { id: 'Adventurous', icon: <Compass aria-hidden="true" className="h-4 w-4" />, label: 'Off-path', desc: 'The roads less taken' },
+                      ].map((r) => {
+                        const on = riskTolerance === r.id;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => setRiskTolerance(r.id)}
+                            className={`choice flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-left ${on ? 'choice-on' : ''}`}
+                          >
+                            <span className={`mt-0.5 ${on ? 'text-accent' : 'text-ink-muted'}`}>{r.icon}</span>
+                            <span className="min-w-0">
+                              <span className={`block text-[13px] font-medium ${on ? 'text-ink' : 'text-ink-soft'}`}>{r.label}</span>
+                              <span className="block text-[12px] text-ink-muted">{r.desc}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <div className="grid gap-4 sm:grid-cols-3">
                     <div>
-                      <h2 className="text-[19px] font-semibold tracking-tight text-white">
-                        Anything else we should know?
-                      </h2>
-                      <p className="mt-1 text-[13px] text-slate-400">
-                        All optional — skip ahead if you are happy with the defaults.
-                      </p>
-                    </div>
-
-                    <fieldset>
-                      <legend className="mb-2 text-[11px] font-medium text-slate-400">Exploration style</legend>
-                      <div className="grid gap-2 sm:grid-cols-3">
-                        {[
-                          { id: 'Conservative', icon: <Shield aria-hidden="true" className="h-4 w-4" />, label: 'Familiar', desc: 'Well-trodden, safe zones' },
-                          { id: 'Balanced', icon: <Globe aria-hidden="true" className="h-4 w-4" />, label: 'Balanced', desc: 'A mix of both' },
-                          { id: 'Adventurous', icon: <Sparkles aria-hidden="true" className="h-4 w-4" />, label: 'Off-path', desc: 'The roads less taken' },
-                        ].map((r) => {
-                          const on = riskTolerance === r.id;
-                          return (
-                            <button
-                              key={r.id}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => setRiskTolerance(r.id)}
-                              className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left transition-all duration-300 ${
-                                on
-                                  ? 'border-sky-500/60 bg-sky-500/15'
-                                  : 'border-white/[0.08] bg-white/[0.03] hover:border-white/20'
-                              }`}
-                            >
-                              <span className={`mt-0.5 ${on ? 'text-sky-300' : 'text-slate-500'}`}>{r.icon}</span>
-                              <span className="min-w-0">
-                                <span className={`block text-[12.5px] font-medium ${on ? 'text-white' : 'text-slate-300'}`}>{r.label}</span>
-                                <span className="block text-[10.5px] text-slate-500">{r.desc}</span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    <div className="grid gap-4 sm:grid-cols-3">
-                      <div>
-                        <label htmlFor="planner-accommodation" className="mb-1.5 block text-[11px] font-medium text-slate-400">
-                          Stay preference
-                        </label>
-                        <select
-                          id="planner-accommodation"
-                          value={accommodationPreference}
-                          onChange={(e) => setAccommodationPreference(e.target.value)}
-                          className="field w-full cursor-pointer py-3 pl-3 pr-9 text-[13px] outline-none"
-                        >
-                          {['No preference', 'Hotel', 'Hostel', 'Airbnb/Vacation Rental', 'Boutique/Heritage Stay', 'Camping/Glamping', 'Luxury Resort'].map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label htmlFor="planner-occasion" className="mb-1.5 block text-[11px] font-medium text-slate-400">
-                          Occasion
-                        </label>
-                        <select
-                          id="planner-occasion"
-                          value={occasion}
-                          onChange={(e) => setOccasion(e.target.value)}
-                          className="field w-full cursor-pointer py-3 pl-3 pr-9 text-[13px] outline-none"
-                        >
-                          {['', 'Honeymoon', 'Birthday', 'Anniversary', 'Graduation', 'Proposal', 'Retirement', 'Festival/Celebration'].map((opt) => (
-                            <option key={opt} value={opt}>{opt || 'None'}</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label htmlFor="planner-language" className="mb-1.5 block text-[11px] font-medium text-slate-400">
-                          Language
-                        </label>
-                        <select
-                          id="planner-language"
-                          value={languagePreference}
-                          onChange={(e) => setLanguagePreference(e.target.value)}
-                          className="field w-full cursor-pointer py-3 pl-3 pr-9 text-[13px] outline-none"
-                        >
-                          {['English only', 'Basic local phrases', 'Conversational local', 'Fluent local'].map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <fieldset>
-                      <legend className="mb-2 text-[11px] font-medium text-slate-400">
-                        Accessibility <span className="text-slate-600">(optional)</span>
-                      </legend>
-                      <div className="flex flex-wrap gap-2">
-                        {['Wheelchair', 'Limited mobility', 'Stroller-friendly', 'Visual support', 'Hearing support', 'None'].map((item) => {
-                          const on = accessibility.includes(item);
-                          return (
-                            <button
-                              key={item}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => toggleAccessibility(item)}
-                              className={`rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-all duration-300 ${
-                                on
-                                  ? 'border-sky-500/60 bg-sky-500/15 text-white'
-                                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200'
-                              }`}
-                            >
-                              {item}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    {/* Recap so the user can confirm at a glance */}
-                    <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
-                      <p className="mb-2.5 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500">
-                        Your brief
-                      </p>
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] sm:grid-cols-4">
-                        {[
-                          ['Destination', destination.trim() || '—'],
-                          ['Length', `${duration} ${duration === 1 ? 'day' : 'days'}`],
-                          ['Travellers', `${groupSize} · ${groupType}`],
-                          ['Pace', pace],
-                          ['Budget', budget],
-                          ['Dates', travelDates.trim() || 'Flexible'],
-                          ['Stay', accommodationPreference],
-                          ['Interests', selectedInterests.length ? `${selectedInterests.length} selected` : '—'],
-                        ].map(([k, v]) => (
-                          <div key={k} className="min-w-0">
-                            <dt className="text-[10px] text-slate-600">{k}</dt>
-                            <dd className="truncate font-medium text-slate-200" title={String(v)}>{v}</dd>
-                          </div>
+                      <label htmlFor="planner-accommodation" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                        Stay preference
+                      </label>
+                      <select
+                        id="planner-accommodation"
+                        value={accommodationPreference}
+                        onChange={(e) => setAccommodationPreference(e.target.value)}
+                        className="field h-11 w-full cursor-pointer pl-3 text-[13px] outline-none"
+                      >
+                        {VALID_ACCOMMODATION.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
                         ))}
-                      </dl>
+                      </select>
                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+
+                    <div>
+                      <label htmlFor="planner-occasion" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                        Occasion
+                      </label>
+                      <select
+                        id="planner-occasion"
+                        value={occasion}
+                        onChange={(e) => setOccasion(e.target.value)}
+                        className="field h-11 w-full cursor-pointer pl-3 text-[13px] outline-none"
+                      >
+                        {VALID_OCCASIONS.map((opt) => (
+                          <option key={opt} value={opt}>{opt || 'None'}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="planner-language" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
+                        Language
+                      </label>
+                      <select
+                        id="planner-language"
+                        value={languagePreference}
+                        onChange={(e) => setLanguagePreference(e.target.value)}
+                        className="field h-11 w-full cursor-pointer pl-3 text-[13px] outline-none"
+                      >
+                        {VALID_LANGUAGE.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <fieldset>
+                    <legend className="mb-2 text-[13px] font-medium text-ink-soft">
+                      Accessibility <span className="font-normal text-ink-muted">(optional)</span>
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {VALID_ACCESSIBILITY.map((item) => {
+                        const on = accessibility.includes(item);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleAccessibility(item)}
+                            className={`choice rounded-lg px-3 py-1.5 text-[13px] font-medium ${on ? 'choice-on' : ''}`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <div className="panel p-4">
+                    <p className="mb-3 text-[13px] font-medium text-ink">Your brief</p>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-4">
+                      {[
+                        ['Destination', destination.trim() || '—'],
+                        ['Length', `${duration} ${duration === 1 ? 'day' : 'days'}`],
+                        ['Travellers', `${groupSize} · ${groupType}`],
+                        ['Pace', pace],
+                        ['Budget', budget],
+                        ['Dates', travelDates.trim() || 'Flexible'],
+                        ['Stay', accommodationPreference],
+                        ['Interests', selectedInterests.length ? `${selectedInterests.length} selected` : '—'],
+                      ].map(([k, v]) => (
+                        <div key={k} className="min-w-0">
+                          <dt className="text-[12px] text-ink-muted">{k}</dt>
+                          <dd className="mt-0.5 truncate font-medium text-ink" title={String(v)}>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Footer navigation */}
-            <div className="flex flex-col-reverse gap-3 border-t border-white/[0.07] bg-white/[0.015] px-5 py-4 sm:flex-row sm:items-center sm:px-7">
+            <div className="flex flex-col-reverse gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:px-7">
               <button
                 type="button"
                 onClick={() => goToStep(step - 1)}
                 disabled={step === 0}
-                className="flex items-center justify-center gap-1.5 rounded-full border border-white/[0.09] px-4 py-2.5 text-[12px] font-medium text-slate-300 transition-all duration-300 hover:border-white/20 hover:bg-white/[0.05] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                className="btn-secondary flex h-10 items-center justify-center gap-1.5 px-4 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <ArrowRight className="h-3.5 w-3.5 rotate-180" />
+                <ArrowRight className="h-4 w-4 rotate-180" />
                 Back
               </button>
 
@@ -1412,26 +1367,26 @@ function App() {
                   <button
                     type="button"
                     onClick={nextStep}
-                    className="btn-accent flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-[12.5px] font-medium sm:flex-none"
+                    className="btn-accent flex h-10 flex-1 items-center justify-center gap-2 px-5 text-[13px] font-medium sm:flex-none"
                   >
                     Continue
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleGenerate}
                     disabled={isLoading}
-                    className="btn-accent flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-[12.5px] font-medium disabled:translate-y-0 disabled:opacity-50 sm:flex-none"
+                    className="btn-accent flex h-10 flex-1 items-center justify-center gap-2 px-5 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                   >
                     {isLoading ? (
                       <>
-                        <RefreshCcw className="h-4 w-4 animate-spin" />
-                        Designing your voyage…
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Designing your trip
                       </>
                     ) : (
                       <>
-                        <Zap className="h-4 w-4" />
+                        <Compass className="h-4 w-4" />
                         Design itinerary
                       </>
                     )}
@@ -1443,821 +1398,592 @@ function App() {
         </section>
       )}
 
-      {/* Main Content Area */}
+      {/* ===== Main content ===== */}
       <main className="relative mx-auto w-full max-w-wide scroll-smooth px-4 pb-20 sm:px-6">
-          {viewMode === 'ask' ? (
-            <AskPlace />
-          ) : (
-          <AnimatePresence mode="wait">
-            {!itinerary && !isLoading ? (
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                key="welcome"
-                className="relative mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-6 py-16 text-center"
-              >
-                <div className="mb-8 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
-                  <BrandMark className="h-7 w-7 text-sky-300" />
-                </div>
-
-                <h2 className="mb-3 text-[26px] font-semibold tracking-tight text-white sm:text-[32px]">
-                  Design your journey above
-                </h2>
-                <p className="max-w-md text-[14px] leading-relaxed text-slate-400">
-                  Fill in the trip form and choose <span className="text-slate-200">Design itinerary</span> — or
-                  switch to <span className="text-slate-200">Ask</span> to question the travel brain about any
-                  place on Earth.
-                </p>
-              </motion.div>
-            ) : isLoading ? (
-              <div key="loading" className="relative flex min-h-[60vh] flex-col items-center justify-center gap-10 py-16">
-                <div className="relative flex h-20 w-20 items-center justify-center">
-                  <div className="absolute inset-0 animate-spin rounded-full border border-white/10 border-t-sky-500" />
-                  <BrandMark className="h-7 w-7 text-sky-300" />
-                </div>
-                <div className="space-y-3 text-center">
-                  <h3 className="text-[20px] font-medium tracking-tight text-white">
-                    Crafting your journey
-                  </h3>
-                  <p className="text-[13px] text-slate-500">
-                    Researching routes for {destination || 'your destination'}…
+        {viewMode === 'ask' ? (
+          <AskPlace />
+        ) : !itinerary && !isLoading ? (
+          <div className="mx-auto flex min-h-[52vh] max-w-lg flex-col items-center justify-center px-6 py-16 text-center">
+            <BrandMark className="mb-5 h-6 w-6 text-accent" />
+            <h2 className="font-display text-[30px] leading-tight text-ink">
+              Start with a destination
+            </h2>
+            <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-soft">
+              Fill in the trip form above and choose <span className="font-medium text-ink">Design itinerary</span>,
+              or switch to <span className="font-medium text-ink">Ask</span> to research any place on earth.
+            </p>
+          </div>
+        ) : isLoading ? (
+          <div className="flex min-h-[52vh] flex-col items-center justify-center gap-4 py-16">
+            <Loader2 className="h-5 w-5 animate-spin text-accent" />
+            <div className="space-y-1 text-center">
+              <h3 className="text-[18px] font-medium text-ink">Building your itinerary</h3>
+              <p className="text-[13px] text-ink-muted">
+                Researching routes for {destination || 'your destination'}
+              </p>
+            </div>
+          </div>
+        ) : itinerary ? (
+          <div className="py-7">
+            <div className="mx-auto grid grid-cols-1 gap-10 xl:grid-cols-4 xl:gap-12">
+              {/* Main column */}
+              <div className="space-y-10 xl:col-span-3">
+                {/* Itinerary header */}
+                <div className="border-b border-line pb-9">
+                  <h2 className="font-display text-[clamp(2.1rem,4.6vw,3.25rem)] leading-[1.06] text-ink">
+                    {itinerary.trip_title}
+                  </h2>
+                  <p className="mt-4 max-w-3xl text-[16px] leading-relaxed text-ink-soft">
+                    {itinerary.overview}
                   </p>
+
+                  <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
+                    <div>
+                      <dt className="text-[12px] text-ink-muted">Sustainability</dt>
+                      <dd className="mt-0.5 flex items-center gap-1.5 text-[14px] font-medium text-ink">
+                        <Tree className="h-4 w-4 text-ink-muted" />
+                        <span className="tnum">{itinerary.sustainability_score}%</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[12px] text-ink-muted">Budget class</dt>
+                      <dd className="mt-0.5 flex items-center gap-1.5 text-[14px] font-medium text-ink">
+                        <Wallet className="h-4 w-4 text-ink-muted" />
+                        {itinerary.price_range}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[12px] text-ink-muted">Duration</dt>
+                      <dd className="mt-0.5 flex items-center gap-1.5 text-[14px] font-medium text-ink">
+                        <Calendar className="h-4 w-4 text-ink-muted" />
+                        {itinerary.days?.length} days
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-6 flex flex-wrap gap-2.5">
+                    <button onClick={handleExportPDF} className="btn-secondary flex h-9 items-center gap-2 px-3.5 text-[13px] font-medium">
+                      <Download className="h-4 w-4" /> Export PDF
+                    </button>
+                    <button onClick={handleExportICS} className="btn-secondary flex h-9 items-center gap-2 px-3.5 text-[13px] font-medium">
+                      <Calendar className="h-4 w-4" /> Add to calendar
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ) : itinerary ? (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                key="itinerary"
-                className="py-7"
-              >
-                <div className="mx-auto grid grid-cols-1 gap-10 xl:grid-cols-4 xl:gap-12">
-                  {/* Left Column (3/4) - Main Itinerary */}
-                  <div className="space-y-12 xl:col-span-3">
-                    {/* Hero Header */}
-                    <div className="border-b border-white/[0.08] pb-10">
-                      <motion.div
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.15, duration: 0.6, ease: [0.28, 0.11, 0.32, 1] }}
+
+                <SmartPackTracker
+                  key={destination || 'destination'}
+                  weather={weather}
+                  destination={destination}
+                  budget={budget}
+                  duration={duration}
+                  groupSize={groupSize}
+                  pace={pace}
+                  interests={selectedInterests}
+                />
+
+                <TripRating destination={destination} origin={origin} tripTitle={itinerary.trip_title} />
+
+                {/* Concierge note */}
+                <section className="flat-card p-6 sm:p-8" aria-label="Concierge note">
+                  <h3 className="text-[13px] font-medium text-ink-muted">Concierge note</h3>
+                  <blockquote className="mt-3 font-display text-[21px] leading-[1.45] text-ink sm:text-[24px]">
+                    “{itinerary.concierge_note}”
+                  </blockquote>
+                </section>
+
+                {/* Day selection & flow */}
+                <div className="space-y-8">
+                  <div className="no-scrollbar sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-paper px-4 py-3">
+                    {itinerary.days?.map((day, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setActiveTab(idx)}
+                        aria-pressed={activeTab === idx}
+                        className={`min-w-[80px] flex-1 rounded-lg border px-3 py-2 text-[13px] font-medium ${
+                          activeTab === idx
+                            ? 'choice-on choice'
+                            : 'choice'
+                        }`}
                       >
-                        <div className="mb-5 flex items-center gap-2.5">
-                          <BrandMark className="h-3 w-3 text-sky-300" />
-                          <span className="text-[11px] text-slate-500">Confirmed itinerary</span>
-                        </div>
-                        <h2 className="mb-5 text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-white">
-                          {itinerary.trip_title}
-                        </h2>
-                        <p className="mb-9 max-w-3xl text-[16px] leading-relaxed text-slate-400 sm:text-[18px]">
-                          {itinerary.overview}
-                        </p>
-                        <div className="stagger-fade-in flex flex-wrap gap-2.5">
-                          <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
-                              <Tree className="h-4 w-4 text-slate-300" />
-                            </div>
-                            <div>
-                              <div className="text-[10px] text-slate-500">Sustainability</div>
-                              <div className="text-[13px] font-medium text-white">Level {itinerary.sustainability_score}%</div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/25 bg-sky-500/10">
-                              <Zap className="h-4 w-4 text-sky-300" />
-                            </div>
-                            <div>
-                              <div className="text-[10px] text-slate-500">Budget class</div>
-                              <div className="text-[13px] font-medium text-white">{itinerary.price_range}</div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/25 bg-sky-500/10">
-                              <Calendar className="h-4 w-4 text-sky-300" />
-                            </div>
-                            <div>
-                              <div className="text-[10px] text-slate-500">Duration</div>
-                              <div className="text-[13px] font-medium text-white">{itinerary.days?.length} days</div>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2.5 pt-5">
-                          <button
-                            onClick={handleExportPDF}
-                            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 py-2 text-[12px] font-medium text-slate-200 transition-colors hover:bg-white/[0.09]"
-                          >
-                            <Download className="h-3.5 w-3.5" /> Export PDF
-                          </button>
-                          <button
-                            onClick={handleExportICS}
-                            className="flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/12 px-4 py-2 text-[12px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
-                          >
-                            <Calendar className="h-3.5 w-3.5" /> Add to calendar
-                          </button>
-                        </div>
-                      </motion.div>
+                        Day {day.day_number}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-8">
+                    <div className="border-b border-line pb-6">
+                      <h3 className="font-display text-[clamp(1.7rem,3.4vw,2.35rem)] leading-tight text-ink">
+                        {itinerary.days[activeTab]?.theme}
+                      </h3>
+                      <p className="mt-1.5 text-[14px] text-ink-muted">{itinerary.days[activeTab]?.day_name}</p>
                     </div>
 
-                    {/* Smart Pack + FX Budget Tracker - Traveler Tools */}
-                    <SmartPackTracker
-                      key={destination || 'destination'}
-                      weather={weather}
-                      destination={destination}
-                      budget={budget}
-                      duration={duration}
-                      groupSize={groupSize}
-                      pace={pace}
-                      interests={selectedInterests}
-                    />
+                    <div className="relative space-y-9">
+                      <div className="absolute bottom-4 left-[13px] top-4 w-px bg-line-strong" aria-hidden="true" />
 
-                    {/* Trip Rating - Social Proof & RLHF Loop */}
-                    <TripRating destination={destination} origin={origin} tripTitle={itinerary.trip_title} />
-
-                    {/* Concierge quote — quiet Apple pull-quote on black */}
-                    <div className="flat-card p-7 sm:p-9">
-                      <div className="flex items-start gap-5">
-                        <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] sm:flex">
-                          <Award className="h-5 w-5 text-sky-300" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-4 text-[10px] font-medium uppercase tracking-[0.16em] text-sky-300">
-                            Concierge note
-                          </div>
-                          <blockquote className="text-[17px] leading-[1.7] text-slate-200 sm:text-[20px]">
-                            “{itinerary.concierge_note}”
-                          </blockquote>
-                          <div className="mt-5 text-[11px] text-slate-500">
-                            Personal concierge curation
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Day Selection & Itinerary Flow */}
-                    <div className="space-y-10">
-                      {/* Tabs Bar */}
-                      <div className="sticky top-[57px] z-10 -mx-4 flex gap-2 overflow-x-auto px-4 py-4 no-scrollbar" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 75%, transparent 100%)' }}>
-                        {itinerary.days?.map((day, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => setActiveTab(idx)}
-                            className={`flex min-w-[92px] flex-1 flex-col items-center gap-1 rounded-xl border px-4 py-2.5 transition-all duration-300 tab-pill ${activeTab === idx
-                              ? 'tab-pill-active text-white'
-                              : 'border-white/[0.07] bg-white/[0.02] text-slate-500 hover:border-white/15 hover:bg-white/[0.05] hover:text-slate-300'
-                              }`}
-                          >
-                            <span className={`text-[10px] uppercase tracking-[0.14em] transition-colors duration-300 ${activeTab === idx ? 'text-sky-300' : 'opacity-60'}`}>Day</span>
-                            <span className="text-[15px] font-medium">{day.day_number}</span>
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Active Day Content */}
-                      <AnimatePresence mode="wait">
-                        <motion.div
-                          key={activeTab}
-                          initial={{ opacity: 0, y: 12 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8 }}
-                          transition={{ duration: 0.35, ease: [0.28, 0.11, 0.32, 1] }}
-                          className="space-y-10"
-                        >
-                          <div className="flex items-end justify-between gap-6 border-b border-white/[0.07] pb-8">
-                            <div>
-                              <div className="mb-3 text-[11px] text-slate-500">Daily focus</div>
-                              <h3 className="mb-2 text-[clamp(1.6rem,3.6vw,2.4rem)] font-semibold leading-tight tracking-[-0.025em] text-white">{itinerary.days[activeTab]?.theme}</h3>
-                              <p className="text-[14px] text-slate-400">{itinerary.days[activeTab]?.day_name}</p>
+                      {itinerary.days[activeTab]?.activities.map((act, idx) => (
+                        <div key={idx} className="relative flex gap-5 sm:gap-7">
+                          <div className="flex shrink-0 flex-col items-center">
+                            <div className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border border-line-strong bg-surface">
+                              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                             </div>
-                            <div className="hidden md:block">
-                              <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
-                                <div className="text-right">
-                                  <div className="text-[10px] text-slate-500">Tempo</div>
-                                  <div className="text-[13px] font-medium text-white">Curated fluidity</div>
-                                </div>
-                                <Activity className="h-4 w-4 text-sky-300" />
+                            <div className="mt-2 whitespace-nowrap font-mono text-[12px] text-ink-muted">{act.time}</div>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-3.5">
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-start gap-2.5">
+                                <h4 className="text-[20px] font-medium leading-snug text-ink sm:text-[22px]">
+                                  {act.title}
+                                </h4>
+                                <span className="mt-0.5 whitespace-nowrap rounded-md border border-line bg-raised px-2 py-0.5 text-[12px] text-ink-soft">
+                                  {act.tag}
+                                </span>
                               </div>
-                            </div>
-                          </div>
-
-                          <div className="relative space-y-10">
-                            {/* Timeline connector */}
-                            <div className="absolute left-[15px] top-4 bottom-4 w-px bg-gradient-to-b from-sky-500/50 via-white/10 to-transparent" />
-
-                            {itinerary.days[activeTab]?.activities.map((act, idx) => (
-                              <motion.div
-                                initial={{ opacity: 0, y: 18 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: Math.min(idx * 0.08, 0.3), duration: 0.4, ease: [0.28, 0.11, 0.32, 1] }}
-                                key={idx}
-                                className="group relative flex gap-5 sm:gap-7"
-                              >
-                                {/* Timeline Marker */}
-                                <div className="flex shrink-0 flex-col items-center">
-                                  <div className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#0a0a0b] transition-colors duration-300 group-hover:border-sky-500/60 timeline-dot">
-                                    <div className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                                  </div>
-                                  <div className="mt-2.5 whitespace-nowrap rounded-lg border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-slate-400">{act.time}</div>
+                              {(act.place_name || act.location) && (
+                                <div className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft">
+                                  <MapPin className="h-3.5 w-3.5 shrink-0 text-accent" />
+                                  {act.place_name || act.location}
                                 </div>
+                              )}
+                              {act.location && act.location !== act.place_name && (
+                                <div className="text-[12px] text-ink-muted">{act.location}</div>
+                              )}
+                            </div>
 
-                                <div className="min-w-0 flex-1 space-y-4">
-                                  <div className="space-y-2.5">
-                                    <div className="flex flex-wrap items-start gap-2.5">
-                                      <h4 className="text-[20px] font-medium leading-tight tracking-[-0.02em] text-white transition-colors duration-300 group-hover:text-sky-200 sm:text-[23px]">{act.title}</h4>
-                                      <div className="whitespace-nowrap rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-400">
-                                        {act.tag}
+                            <p className="max-w-2xl text-[15px] leading-relaxed text-ink-soft">
+                              {act.description}
+                            </p>
+
+                            <div className="flex flex-wrap gap-2">
+                              <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place_name ? `${act.place_name}, ${destination}` : (act.map_query || act.location))}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-secondary flex h-8 items-center gap-1.5 px-3 text-[13px] font-medium"
+                              >
+                                <Navigation className="h-3.5 w-3.5 text-ink-muted" />
+                                Navigate
+                              </a>
+                            </div>
+
+                            <PlaceEnrichment
+                              query={act.place_name ? `${act.place_name}, ${destination}` : (act.map_query || act.title || act.location)}
+                              offset={activeTab * 3 + idx}
+                            />
+
+                            {act.transport_to_next && (
+                              <div className="panel p-4">
+                                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                                  <div className="flex items-center gap-3">
+                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink-muted">
+                                      {act.transport_to_next.mode.toLowerCase().includes('walk')
+                                        ? <Navigation className="h-4 w-4" />
+                                        : act.transport_to_next.mode.toLowerCase().includes('train')
+                                          ? <Train className="h-4 w-4" />
+                                          : <Bus className="h-4 w-4" />}
+                                    </span>
+                                    <div>
+                                      <div className="text-[12px] text-ink-muted">Transfer</div>
+                                      <div className="flex items-center gap-1.5 text-[14px] font-medium text-ink">
+                                        {act.transport_to_next.mode}
+                                        <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
                                       </div>
                                     </div>
-                                    {/* The actual place the traveller will visit */}
-                                    {(act.place_name || act.location) && (
-                                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/25 bg-sky-500/[0.08] px-2.5 py-1 text-[13px] font-medium text-sky-200">
-                                        <MapPin className="h-3.5 w-3.5 shrink-0" />
-                                        {act.place_name || act.location}
-                                      </div>
-                                    )}
-                                    {act.location && act.location !== act.place_name && (
-                                      <div className="text-[12px] text-slate-500">
-                                        {act.location}
-                                      </div>
-                                    )}
                                   </div>
-
-                                  <p className="max-w-2xl text-[14.5px] leading-relaxed text-slate-400">
-                                    {act.description}
-                                  </p>
-
-                                  <div className="flex flex-wrap gap-2 pt-0.5">
-                                    <a
-                                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place_name ? `${act.place_name}, ${destination}` : (act.map_query || act.location))}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[12px] text-slate-300 transition-colors hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-200"
-                                    >
-                                      <Navigation className="h-3.5 w-3.5" />
-                                      Navigate
-                                    </a>
-                                    <button className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[12px] text-slate-300 transition-colors hover:border-white/20 hover:text-white">
-                                      <Camera className="h-3.5 w-3.5" />
-                                      Inspiration
-                                    </button>
-                                  </div>
-                                  {/* Photos + Ratings + Reviews - Social Proof */}
-                                  <PlaceEnrichment
-                                    query={act.place_name ? `${act.place_name}, ${destination}` : (act.map_query || act.title || act.location)}
-                                    offset={activeTab * 3 + idx}
-                                  />
-
-                                  {act.transport_to_next && (
-                                    <div className="mt-6 rounded-xl border border-white/[0.08] bg-white/[0.025] p-5">
-                                      <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
-                                        <div className="flex items-center gap-4">
-                                          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05]">
-                                            {act.transport_to_next.mode.toLowerCase().includes('walk') ? <Navigation className="h-5 w-5 text-sky-300" /> : act.transport_to_next.mode.toLowerCase().includes('train') ? <Train className="h-5 w-5 text-sky-300" /> : <Bus className="h-5 w-5 text-sky-300" />}
-                                          </div>
-                                          <div>
-                                            <div className="mb-0.5 text-[10px] uppercase tracking-[0.14em] text-slate-500">Transfer</div>
-                                            <div className="flex items-center gap-1.5 text-[15px] font-medium text-white">
-                                              {act.transport_to_next.mode}
-                                              <ArrowRight className="h-3.5 w-3.5 text-slate-600" />
-                                            </div>
-                                          </div>
-                                        </div>
-                                        <div className="flex gap-8 md:gap-10">
-                                          <div>
-                                            <div className="mb-0.5 text-[10px] text-slate-500">Duration</div>
-                                            <div className="flex items-center gap-1.5 text-[13px] font-medium text-white">
-                                              <Clock className="h-3.5 w-3.5 text-sky-300" />
-                                              {act.transport_to_next.duration}
-                                            </div>
-                                          </div>
-                                          <div>
-                                            <div className="mb-0.5 text-[10px] text-slate-500">Cost</div>
-                                            <div className="flex items-center gap-1.5 text-[13px] font-medium text-white">
-                                              <Wallet className="h-3.5 w-3.5 text-sky-300" />
-                                              {act.transport_to_next.cost}
-                                            </div>
-                                          </div>
-                                        </div>
+                                  <div className="flex gap-8 md:gap-10">
+                                    <div>
+                                      <div className="text-[12px] text-ink-muted">Duration</div>
+                                      <div className="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-ink">
+                                        <Clock className="h-3.5 w-3.5 text-ink-muted" />
+                                        {act.transport_to_next.duration}
                                       </div>
-                                      <div className="mt-4 flex items-start gap-2 border-t border-white/[0.06] pt-4 text-[12px] leading-relaxed text-slate-400">
-                                        <span className="text-sky-400">“</span>
-                                        <span>{act.transport_to_next.instructions}</span>
+                                    </div>
+                                    <div>
+                                      <div className="text-[12px] text-ink-muted">Cost</div>
+                                      <div className="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-ink">
+                                        <Wallet className="h-3.5 w-3.5 text-ink-muted" />
+                                        {act.transport_to_next.cost}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                                <p className="mt-3 border-t border-line-soft pt-3 text-[13px] leading-relaxed text-ink-soft">
+                                  {act.transport_to_next.instructions}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sidebar */}
+              <aside className="space-y-5 xl:col-span-1">
+                {/* Climate */}
+                <section className="flat-card p-5" aria-labelledby="climate-title">
+                  <h3 id="climate-title" className="flex items-center gap-2 text-[14px] font-medium text-ink">
+                    <Sun className="h-4 w-4 text-ink-muted" />
+                    Climate outlook
+                  </h3>
+                  {weather ? (
+                    <div className="mt-4 space-y-4">
+                      <div className="flex items-end gap-3">
+                        <div className="font-display text-[42px] leading-none text-ink">
+                          {weather.temperature_c?.expected_high != null
+                            ? `${Math.round(weather.temperature_c.expected_high)}°`
+                            : '—'}
+                        </div>
+                        <div className="pb-1 text-[12px] leading-snug text-ink-muted">
+                          Peak temp<br />expected
+                        </div>
+                      </div>
+
+                      {weather.temperature_c?.expected_low != null && weather.temperature_c?.expected_high != null && (
+                        <div className="flex items-center gap-2 rounded-lg border border-line bg-paper px-3 py-2">
+                          <Thermometer className="h-3.5 w-3.5 text-ink-muted" />
+                          <span className="tnum text-[12px] text-ink-soft">
+                            {Math.round(weather.temperature_c.expected_low)}° – {Math.round(weather.temperature_c.expected_high)}°
+                          </span>
+                          {weather.temperature_c.typical_range && (
+                            <span className="ml-auto text-[12px] text-ink-muted">{weather.temperature_c.typical_range}</span>
+                          )}
+                        </div>
+                      )}
+
+                      {(weather.conditions_summary || weather.temperature_c?.notes) && (
+                        <p className="text-[13px] leading-relaxed text-ink-soft">
+                          {weather.conditions_summary}
+                          {weather.conditions_summary && weather.temperature_c?.notes ? ' ' : ''}
+                          {weather.temperature_c?.notes}
+                        </p>
+                      )}
+
+                      {weather.best_times && weather.best_times.length > 0 && (
+                        <div>
+                          <p className="mb-1.5 text-[12px] text-ink-muted">Best times</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {weather.best_times.map((t: string, i: number) => (
+                              <span key={i} className="rounded-md border border-line bg-raised px-2 py-0.5 text-[12px] text-ink-soft">{t}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {weather.activity_suggestions && weather.activity_suggestions.length > 0 && (
+                        <div>
+                          <p className="mb-1.5 text-[12px] text-ink-muted">Activities</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {weather.activity_suggestions.map((a: string, i: number) => (
+                              <span key={i} className="rounded-md border border-line bg-raised px-2 py-0.5 text-[12px] text-ink-soft">{a}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {weather.packing && weather.packing.length > 0 && (
+                        <div>
+                          <p className="mb-1.5 text-[12px] text-ink-muted">Packing tips</p>
+                          <ul className="space-y-1.5">
+                            {weather.packing.map((p: string, i: number) => (
+                              <li key={i} className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-soft">
+                                <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-muted" />
+                                <span>{p}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-[13px] leading-relaxed text-ink-muted">
+                      Weather insight is not available for this trip.
+                    </p>
+                  )}
+                </section>
+
+                {/* Local guide */}
+                <section className="flat-card p-5" aria-labelledby="local-title">
+                  <h3 id="local-title" className="flex items-center gap-2 text-[14px] font-medium text-ink">
+                    <BookOpen className="h-4 w-4 text-ink-muted" />
+                    Local guide
+                  </h3>
+                  <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+                    {localExpert ? (
+                      typeof localExpert === 'string'
+                        ? (String(localExpert).length > 300 ? String(localExpert).substring(0, 300) + '…' : localExpert)
+                        : (localExpert.summary ? (localExpert.summary.length > 300 ? localExpert.summary.substring(0, 300) + '…' : localExpert.summary) : 'Open the full guide for customs, heritage and local rhythm.')
+                    ) : (
+                      'Customs, heritage and everyday rhythm for this destination are not available for this trip.'
+                    )}
+                  </p>
+                  <button
+                    onClick={() => setIsIntelligenceOpen(true)}
+                    className="btn-secondary mt-4 flex h-9 w-full items-center justify-center gap-1.5 text-[13px] font-medium"
+                  >
+                    Read the full guide
+                    <ChevronRight className="h-4 w-4 text-ink-muted" />
+                  </button>
+                </section>
+
+                {/* Mobility */}
+                <section className="flat-card overflow-hidden" aria-labelledby="mobility-title">
+                  <div className="p-5 pb-3">
+                    <h3 id="mobility-title" className="flex items-center gap-2 text-[14px] font-medium text-ink">
+                      <Navigation className="h-4 w-4 text-ink-muted" />
+                      Getting around
+                    </h3>
+                  </div>
+
+                  <div>
+                    {[
+                      { id: 'flights', label: 'Flights', icon: <Plane className="h-4 w-4" />, data: mobility?.flights },
+                      { id: 'trains', label: 'Trains & buses', icon: <Train className="h-4 w-4" />, data: mobility?.regional_trains_buses },
+                      { id: 'cars', label: 'Car hire', icon: <Car className="h-4 w-4" />, data: mobility?.car_rentals },
+                      { id: 'airport', label: 'Airport transfers', icon: <ShieldCheck className="h-4 w-4" />, data: mobility?.airport_transfers },
+                      { id: 'local', label: 'Local transport', icon: <Bus className="h-4 w-4" />, data: mobility?.local_transport },
+                    ].map((item) => (
+                      <div key={item.id} className="border-t border-line-soft">
+                        <button
+                          onClick={() => setExpandedMobility(expandedMobility === item.id ? null : item.id)}
+                          aria-expanded={expandedMobility === item.id}
+                          className="flex w-full items-center justify-between px-5 py-3 text-left transition-colors duration-150 hover:bg-raised/60"
+                        >
+                          <span className="flex items-center gap-3">
+                            <span className={expandedMobility === item.id ? 'text-accent' : 'text-ink-muted'}>{item.icon}</span>
+                            <span className={`text-[13px] ${expandedMobility === item.id ? 'font-medium text-ink' : 'text-ink-soft'}`}>
+                              {item.label}
+                            </span>
+                          </span>
+                          <ChevronRight className={`h-4 w-4 text-ink-muted transition-transform duration-150 ${expandedMobility === item.id ? 'rotate-90' : ''}`} />
+                        </button>
+                        {expandedMobility === item.id && (
+                          <div className="space-y-3 px-5 pb-4 text-[13px] leading-relaxed text-ink-soft">
+                            {item.data ? (
+                              typeof item.data === 'string' ? (
+                                <p>{item.data}</p>
+                              ) : (
+                                <div className="space-y-3">
+                                  {item.data.comparison_tips && (
+                                    <div>
+                                      <p className="mb-1.5 text-[12px] text-ink-muted">Comparison tips</p>
+                                      <ul className="space-y-1.5">
+                                        {item.data.comparison_tips.map((t: string, i: number) => (
+                                          <li key={i} className="flex items-start gap-2">
+                                            <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-muted" />
+                                            <span>{t}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  {item.data.options && (
+                                    <div>
+                                      <p className="mb-1.5 text-[12px] text-ink-muted">Options</p>
+                                      <div className="space-y-2">
+                                        {item.data.options.slice(0, 3).map((o: MobilityOption, i: number) => (
+                                          <div key={i} className="rounded-lg border border-line bg-paper p-3">
+                                            <div className="text-[13px] font-medium text-ink">{o.company || o.mode}</div>
+                                            <div className="mt-0.5 text-[12px] leading-relaxed text-ink-soft">{o.pros_cons || o.why || 'No additional details'}</div>
+                                          </div>
+                                        ))}
                                       </div>
                                     </div>
                                   )}
+                                  {!item.data.comparison_tips && !item.data.options && (
+                                    <p className="text-ink-muted">No details available.</p>
+                                  )}
                                 </div>
-                              </motion.div>
-                            ))}
-                          </div>
-                        </motion.div>
-                      </AnimatePresence>
-                    </div>
-                  </div>
-
-                  {/* Right Column (1/4) - Insights & Intelligence */}
-                  <aside className="space-y-6 xl:col-span-1">
-                    {/* Climate Outlook */}
-                    <div className="flat-card overflow-hidden">
-                      <div className="p-6">
-                        <div className="mb-5 flex items-center gap-2.5">
-                          <Sun className="h-4 w-4 text-sky-300" />
-                          <h3 className="text-[12px] font-medium tracking-wide text-white">Climate outlook</h3>
-                        </div>
-                        {weather ? (
-                          <div className="space-y-5">
-                            {/* Temperature Display */}
-                            <div className="flex items-end gap-3">
-                              <div className="text-[42px] font-semibold leading-none tracking-tight text-white">
-                                {weather.temperature_c?.expected_high != null
-                                  ? `${Math.round(weather.temperature_c.expected_high)}°`
-                                  : 'N/A'}
-                              </div>
-                              <div className="pb-1 text-[11px] leading-snug text-slate-500">
-                                Peak temp<br />expected
-                              </div>
-                            </div>
-                            {/* Temperature Range */}
-                            {weather.temperature_c?.expected_low != null && weather.temperature_c?.expected_high != null && (
-                              <div className="flex items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-2">
-                                <Thermometer className="h-3.5 w-3.5 text-blue-400" />
-                                <span className="text-[11px] text-slate-300">
-                                  {Math.round(weather.temperature_c.expected_low)}° — {Math.round(weather.temperature_c.expected_high)}°
-                                </span>
-                                {weather.temperature_c.typical_range && (
-                                  <span className="ml-auto text-[10px] text-slate-500">{weather.temperature_c.typical_range}</span>
-                                )}
+                              )
+                            ) : (
+                              <div className="flex items-center gap-2 text-ink-muted">
+                                <Info className="h-3.5 w-3.5" />
+                                <span>Not available for this trip</span>
                               </div>
                             )}
-                            <div className="space-y-2.5">
-                              <div className="flex items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-2">
-                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
-                                <span className="text-[11px] font-medium text-slate-200">{weather.conditions_summary || 'Conditions data pending'}</span>
-                              </div>
-                              <p className="px-0.5 text-[11px] leading-relaxed text-slate-500">
-                                {weather.temperature_c?.notes || weather.conditions_summary || 'Environmental conditions are optimised for your selected itinerary themes.'}
-                              </p>
-                            </div>
-                            {/* Best Times */}
-                            {weather.best_times && weather.best_times.length > 0 && (
-                              <div className="space-y-1.5">
-                                <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Best times</p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {weather.best_times.map((t: string, i: number) => (
-                                    <span key={i} className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] text-slate-300">{t}</span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                            {/* Activity Suggestions */}
-                            {weather.activity_suggestions && weather.activity_suggestions.length > 0 && (
-                              <div className="space-y-1.5">
-                                <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Activities</p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {weather.activity_suggestions.map((a: string, i: number) => (
-                                    <span key={i} className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] text-slate-300">{a}</span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                            {/* Packing */}
-                            {weather.packing && weather.packing.length > 0 && (
-                              <div className="space-y-1.5">
-                                <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Packing tips</p>
-                                <div className="space-y-1">
-                                  {weather.packing.map((p: string, i: number) => (
-                                    <div key={i} className="flex items-start gap-2">
-                                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-600" />
-                                      <span className="text-[11px] leading-relaxed text-slate-400">{p}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="space-y-2.5 py-6 text-center">
-                            <RefreshCcw className="mx-auto h-5 w-5 animate-spin-slow text-sky-300" />
-                            <p className="text-[10px] text-slate-500">Synching intelligence…</p>
                           </div>
                         )}
                       </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-3 border-t border-line p-5">
+                    <div className="rounded-lg border border-line bg-paper p-3.5">
+                      <p className="mb-1.5 text-[12px] text-ink-muted">Route strategy</p>
+                      <p className="text-[13px] leading-relaxed text-ink-soft">
+                        {mobility?.route_optimization?.strategy || 'Groupings are calculated to keep transit between stops short.'}
+                      </p>
                     </div>
 
-                    {/* Local Expert */}
-                    <div className="flat-card overflow-hidden">
-                      <div className="p-6">
-                        <div className="mb-4 flex items-center gap-2.5">
-                          <Award className="h-4 w-4 text-sky-300" />
-                          <h3 className="text-[12px] font-medium tracking-wide text-white">Local soul</h3>
-                        </div>
-                        <p className="mb-6 text-[12.5px] leading-[1.75] text-slate-400">
-                          {localExpert ? (
-                            typeof localExpert === 'string'
-                              ? (String(localExpert).length > 300 ? String(localExpert).substring(0, 300) + '…' : localExpert)
-                              : (localExpert.summary ? (localExpert.summary.length > 300 ? localExpert.summary.substring(0, 300) + '…' : localExpert.summary) : 'Loading…')
-                          ) : (
-                            'We are gathering contemporary cultural nuances and heritage secrets for this destination to enhance your perspective.'
-                          )}
+                    {livePlot && (
+                      <div className="rounded-lg border border-line bg-paper p-3.5">
+                        <p className="mb-2 text-[12px] text-ink-muted">
+                          Route stops{livePlot.source === 'itinerary' ? ` · Day ${itinerary?.days[activeTab]?.day_number ?? activeTab + 1}` : ''}
                         </p>
-                        <button
-                          onClick={() => setIsIntelligenceOpen(true)}
-                          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] py-2.5 text-[11px] font-medium text-slate-300 transition-colors duration-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
-                        >
-                          Read the full brief
-                          <ChevronRight className="h-3 w-3" />
-                        </button>
+                        <ol className="space-y-1.5">
+                          {livePlot.stops.map((stop, i) => (
+                            <li key={i} className="flex items-start gap-2 text-[13px] text-ink-soft">
+                              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line-strong font-mono text-[11px] text-ink-muted">
+                                {i + 1}
+                              </span>
+                              <span className="leading-relaxed">{stop}</span>
+                            </li>
+                          ))}
+                        </ol>
                       </div>
-                    </div>
+                    )}
 
-                    {/* Mobility Strategy */}
-                    <div className="flat-card overflow-hidden">
-                      <div className="p-6 pb-2">
-                        <div className="mb-4 flex items-center gap-2.5">
-                          <Navigation className="h-4 w-4 text-sky-300" />
-                          <h3 className="text-[12px] font-medium tracking-wide text-white">Mobility</h3>
-                        </div>
-                      </div>
-
-                      <div>
-                        {[
-                          { id: 'flights', label: 'Aerial routes & logistics', icon: <Plane className="w-4 h-4" />, data: mobility?.flights },
-                          { id: 'trains', label: 'Regional rail networks', icon: <Train className="w-4 h-4" />, data: mobility?.regional_trains_buses },
-                          { id: 'cars', label: 'Private chauffeur & hire', icon: <Car className="w-4 h-4" />, data: mobility?.car_rentals },
-                          { id: 'airport', label: 'Protocol transfers', icon: <ShieldCheck className="w-4 h-4" />, data: mobility?.airport_transfers },
-                          { id: 'local', label: 'Urban mobility protocol', icon: <Bus className="w-4 h-4" />, data: mobility?.local_transport },
-                        ].map((item) => (
-                          <div key={item.id} className="group/item border-t border-white/[0.06]">
-                            <button
-                              onClick={() => setExpandedMobility(expandedMobility === item.id ? null : item.id)}
-                              className="flex w-full items-center justify-between px-5 py-3 transition-colors duration-300 hover:bg-white/[0.03]"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className={`transition-colors duration-300 ${expandedMobility === item.id ? 'text-sky-300' : 'text-slate-500 group-hover/item:text-slate-300'}`}>
-                                  {item.icon}
-                                </div>
-                                <span className={`text-[12px] transition-colors duration-300 ${expandedMobility === item.id ? 'text-white' : 'text-slate-400 group-hover/item:text-slate-200'}`}>
-                                  {item.label}
-                                </span>
-                              </div>
-                              <ChevronRight className={`h-3.5 w-3.5 transition-all duration-300 ${expandedMobility === item.id ? 'rotate-90 text-sky-300' : 'text-slate-600 group-hover/item:text-sky-300'}`} />
-                            </button>
-                            <AnimatePresence>
-                              {expandedMobility === item.id && (
-                                <motion.div
-                                  initial={{ height: 0 }}
-                                  animate={{ height: 'auto' }}
-                                  exit={{ height: 0 }}
-                                  className="overflow-hidden"
-                                >
-                                  <div className="space-y-3 px-5 pb-4 text-[11px] leading-relaxed text-slate-400">
-                                    {item.data ? (
-                                      <>
-                                        {typeof item.data === 'string' ? (
-                                          <div>{item.data}</div>
-                                        ) : (
-                                          <div className="space-y-3">
-                                            {item.data.comparison_tips && (
-                                              <div className="space-y-1.5">
-                                                <div className="mb-1.5 text-[9px] font-medium uppercase tracking-[0.12em] text-sky-300">Comparison strategy</div>
-                                                {item.data.comparison_tips.map((t: string, i: number) => <div key={i} className="flex gap-1.5 text-slate-500"><span className="text-sky-400">•</span> {t}</div>)}
-                                              </div>
-                                            )}
-                                            {item.data.options && (
-                                              <div className="space-y-2">
-                                                <div className="text-[9px] font-medium uppercase tracking-[0.12em] text-sky-300">Validated providers</div>
-                                                {item.data.options.slice(0, 3).map((o: MobilityOption, i: number) => (
-                                                  <div key={i} className="rounded-lg border border-white/[0.07] bg-white/[0.03] p-2.5">
-                                                    <div className="mb-0.5 text-[11px] font-medium text-white">{o.company || o.mode}</div>
-                                                    <div className="text-[10px] leading-relaxed text-slate-500">{o.pros_cons || o.why || 'No additional details'}</div>
-                                                  </div>
-                                                ))}
-                                              </div>
-                                            )}
-                                            {!item.data.comparison_tips && !item.data.options && <div className="text-slate-500">Standard protocols apply. Consult our private concierge for detailed routes.</div>}
-                                          </div>
-                                        )}
-                                      </>
-                                    ) : (
-                                      <div className="flex items-center gap-2 text-slate-600">
-                                        <Info className="h-3.5 w-3.5" />
-                                        <span>Awaiting synchronised data…</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Final Routing Strategy */}
-                      <div className="space-y-4 border-t border-white/[0.06] p-5">
-                        <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
-                          <div className="mb-2 flex items-center gap-2">
-                            <Zap className="h-3.5 w-3.5 text-sky-300" />
-                            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-sky-300">Coordinated logic</span>
-                          </div>
-                          <p className="text-[11px] leading-relaxed text-slate-400">
-                            {mobility?.route_optimization?.strategy || 'Our agents have calculated the most efficient grouping of destinations to minimise transit fatigue.'}
-                          </p>
-                        </div>
-                          {livePlot && (
-                            <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
-                              <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.12em] text-sky-300">
-                                Route stops{livePlot.source === 'itinerary' ? ' · Day ' + (itinerary?.days[activeTab]?.day_number ?? activeTab + 1) : ''}
-                              </div>
-                              <ol className="space-y-1.5">
-                                {livePlot.stops.map((stop, i) => (
-                                  <li key={i} className="flex items-start gap-2 text-[11px] text-slate-400">
-                                    <span className="mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/15 text-[8px] font-medium text-sky-300">
-                                      {i + 1}
-                                    </span>
-                                    <span className="leading-relaxed">{stop}</span>
-                                  </li>
-                                ))}
-                              </ol>
-                            </div>
-                          )}
-                          <button
-                            onClick={() => livePlot && window.open(livePlot.url, '_blank', 'noopener,noreferrer')}
-                            disabled={!livePlot}
-                            title={livePlot ? 'Open the route in Google Maps' : 'No route data available yet'}
-                            className={`flex w-full items-center justify-center gap-2 rounded-lg border py-2.5 text-[11px] font-medium transition-all duration-300 ${livePlot
-                              ? 'cursor-pointer border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20'
-                              : 'cursor-not-allowed border-white/[0.06] bg-white/[0.02] text-slate-600'
-                            }`}
-                          >
-                            <Navigation className={`h-3.5 w-3.5 ${livePlot ? 'text-sky-300' : 'text-slate-600'}`} />
-                            Open live route
-                          </button>
-                        </div>
-                      </div>
-                  </aside>
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-          )}
-
-          {/* Premium Cultural Intelligence Modal */}
-          <AnimatePresence>
-            {isIntelligenceOpen && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.4 }}
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-lg"
-              >
-                <motion.div
-                  initial={{ scale: 0.94, y: 24, opacity: 0 }}
-                  animate={{ scale: 1, y: 0, opacity: 1 }}
-                  exit={{ scale: 0.94, y: 24, opacity: 0 }}
-                  transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-                  className="relative w-full max-w-4xl max-h-[85vh] overflow-y-auto flat-card p-8 md:p-12 flex flex-col gap-8 custom-scrollbar text-left"
-                >
-                  {/* Header */}
-                  {/* Decorative header accent */}
-                  <div className="absolute top-0 left-0 right-0 h-[2px] bg-sky-500/40"></div>
-                  
-                  <div className="flex justify-between items-start gap-4">
-                    <div>
-                      <span className="text-[10px] font-bold text-sky-300 tracking-[0.3em] uppercase flex items-center gap-2">
-                        <BrandMark className="w-3 h-3 text-sky-300" />
-                        Deep Intelligence Brief
-                      </span>
-                      <h2 className="text-[22px] md:text-[28px] font-semibold text-white mt-2 tracking-[-0.025em]">
-                        {destination || "Destination"} <span className="accent-label">Living Identity</span>
-                      </h2>
-                    </div>
-                    <button 
-                      onClick={() => setIsIntelligenceOpen(false)}
-                      className="p-2.5 rounded-xl bg-white/[0.05] border border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/10 hover:border-white/20 transition-all duration-300 cursor-pointer group/close"
+                    <button
+                      onClick={() => livePlot && window.open(livePlot.url, '_blank', 'noopener,noreferrer')}
+                      disabled={!livePlot}
+                      title={livePlot ? 'Open the route in Google Maps' : 'No route data available yet'}
+                      className="btn-secondary flex h-9 w-full items-center justify-center gap-2 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <X className="w-4 h-4 group-hover/close:scale-110 transition-transform duration-300" />
+                      <Navigation className="h-3.5 w-3.5 text-ink-muted" />
+                      Open route in Maps
                     </button>
                   </div>
+                </section>
+              </aside>
+            </div>
+          </div>
+        ) : null}
 
-                  {/* Content summary */}
-                  <p className="text-slate-300 text-sm md:text-base leading-relaxed italic border-l-2 border-sky-400/40 pl-5 py-2 bg-white/[0.02] rounded-r-xl">
-                    "{localExpert?.summary || "Deep heritage insights pending synch."}"
-                  </p>
-
-                  {/* Grid of details */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    
-                    {/* Contemporary Behaviors */}
-                    <div className="p-6 border border-white/[0.08] bg-white/[0.025] rounded-2xl space-y-4 hover:border-sky-400/30 transition-all duration-300 group card-edge">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 rounded-lg bg-sky-400/10 flex items-center justify-center group-hover:bg-sky-400/20 transition-colors duration-300">
-                          <span className="w-2 h-2 rounded-full bg-sky-400"></span>
-                        </div>
-                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">{localExpert?.contemporary_behaviors?.title || "Living Rhythms & Trends"}</h3>
-                      </div>
-                      <ul className="space-y-2.5">
-                        {(localExpert?.contemporary_behaviors?.insights || []).map((ins: string, idx: number) => (
-                          <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2.5 bg-white/[0.02] p-2.5 rounded-lg">
-                            <span className="text-sky-300 mt-0.5 shrink-0">•</span>
-                            <span>{ins}</span>
-                          </li>
-                        ))}
-                        {(!localExpert?.contemporary_behaviors?.insights || localExpert?.contemporary_behaviors?.insights?.length === 0) && (
-                          <li className="text-xs font-medium text-slate-500 italic p-2">No contemporary trends indexed.</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    {/* Unwritten Customs */}
-                    <div className="p-6 border border-white/[0.08] bg-white/[0.025] rounded-2xl space-y-4 hover:border-sky-400/30 transition-all duration-300 group card-edge">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 rounded-lg bg-sky-400/10 flex items-center justify-center group-hover:bg-sky-400/20 transition-colors duration-300">
-                          <span className="w-2 h-2 rounded-full bg-sky-400"></span>
-                        </div>
-                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">{localExpert?.unwritten_customs?.title || "Unwritten Social Codes"}</h3>
-                      </div>
-                      <ul className="space-y-2.5">
-                        {(localExpert?.unwritten_customs?.insights || []).map((ins: string, idx: number) => (
-                          <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2.5 bg-white/[0.02] p-2.5 rounded-lg">
-                            <span className="text-sky-300 mt-0.5 shrink-0">•</span>
-                            <span>{ins}</span>
-                          </li>
-                        ))}
-                        {(!localExpert?.unwritten_customs?.insights || localExpert?.unwritten_customs?.insights?.length === 0) && (
-                          <li className="text-xs font-medium text-slate-500 italic p-2">No social customs indexed.</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    {/* Folklore & Hidden Heritage */}
-                    <div className="p-6 border border-white/[0.08] bg-white/[0.025] rounded-2xl space-y-4 hover:border-white/30 transition-all duration-300 group card-edge">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 rounded-lg bg-slate-600/10 flex items-center justify-center group-hover:bg-slate-600/20 transition-colors duration-300">
-                          <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-                        </div>
-                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">{localExpert?.folklore_heritage?.title || "Folklore & Hidden Heritage"}</h3>
-                      </div>
-                      <ul className="space-y-2.5">
-                        {(localExpert?.folklore_heritage?.insights || []).map((ins: string, idx: number) => (
-                          <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2.5 bg-white/[0.02] p-2.5 rounded-lg">
-                            <span className="text-slate-300 mt-0.5 shrink-0">•</span>
-                            <span>{ins}</span>
-                          </li>
-                        ))}
-                        {(!localExpert?.folklore_heritage?.insights || localExpert?.folklore_heritage?.insights?.length === 0) && (
-                          <li className="text-xs font-medium text-slate-500 italic p-2">No folklore or heritage stories indexed.</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    {/* Guidebook vs Reality */}
-                    <div className="p-6 border border-white/[0.08] bg-white/[0.025] rounded-2xl space-y-4 hover:border-white/30 transition-all duration-300 group card-edge">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 rounded-lg bg-slate-700/10 flex items-center justify-center group-hover:bg-slate-700/20 transition-colors duration-300">
-                          <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-                        </div>
-                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">{localExpert?.guidebook_vs_reality?.title || "Guidebook vs. Reality"}</h3>
-                      </div>
-                      <ul className="space-y-2.5">
-                        {(localExpert?.guidebook_vs_reality?.insights || []).map((ins: string, idx: number) => (
-                          <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2.5 bg-white/[0.02] p-2.5 rounded-lg">
-                            <span className="text-slate-300 mt-0.5 shrink-0">•</span>
-                            <span>{ins}</span>
-                          </li>
-                        ))}
-                        {(!localExpert?.guidebook_vs_reality?.insights || localExpert?.guidebook_vs_reality?.insights?.length === 0) && (
-                          <li className="text-xs font-medium text-slate-500 italic p-2">No reality insights indexed.</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    {/* Authenticity Signals */}
-                    <div className="p-6 border border-white/[0.08] bg-white/[0.025] rounded-2xl space-y-4 hover:border-white/30 transition-all duration-300 group md:col-span-2 card-edge">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 rounded-lg bg-slate-700/10 flex items-center justify-center group-hover:bg-slate-700/20 transition-colors duration-300">
-                          <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-                        </div>
-                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">{localExpert?.authenticity_signals?.title || "Living Authenticity Signals"}</h3>
-                      </div>
-                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        {(localExpert?.authenticity_signals?.insights || []).map((ins: string, idx: number) => (
-                          <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2.5 bg-white/[0.02] p-2.5 rounded-lg">
-                            <span className="text-slate-300 mt-0.5 shrink-0">•</span>
-                            <span>{ins}</span>
-                          </li>
-                        ))}
-                        {(!localExpert?.authenticity_signals?.insights || localExpert?.authenticity_signals?.insights?.length === 0) && (
-                          <li className="text-xs font-medium text-slate-500 italic md:col-span-2 p-2">No authenticity signals indexed.</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    {/* Sensory Profile */}
-                    <div className="p-6 border border-white/[0.08] bg-white/[0.025] rounded-2xl space-y-4 hover:border-white/30 transition-all duration-300 group md:col-span-2 card-edge">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-8 h-8 rounded-lg bg-slate-700/10 flex items-center justify-center group-hover:bg-slate-700/20 transition-colors duration-300">
-                          <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-                        </div>
-                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">{localExpert?.sensory_profile?.title || "Sensory Signature"}</h3>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                        
-                        {/* Sounds */}
-                        <div className="space-y-3">
-                          <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
-                            <div className="w-3 h-3 rounded bg-slate-700/20 flex items-center justify-center">
-                              <span className="w-1 h-1 rounded-full bg-slate-700"></span>
-                            </div>
-                            Sounds
-                          </span>
-                          <ul className="space-y-1.5">
-                            {(localExpert?.sensory_profile?.sounds || []).map((snd: string, idx: number) => (
-                              <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2 p-2 bg-white/[0.02] rounded-lg">
-                                <span className="text-slate-300 mt-0.5">♫</span>
-                                <span>{snd}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        {/* Scents */}
-                        <div className="space-y-3">
-                          <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
-                            <div className="w-3 h-3 rounded bg-slate-700/20 flex items-center justify-center">
-                              <span className="w-1 h-1 rounded-full bg-slate-700"></span>
-                            </div>
-                            Scents
-                          </span>
-                          <ul className="space-y-1.5">
-                            {(localExpert?.sensory_profile?.scents || []).map((sct: string, idx: number) => (
-                              <li key={idx} className="text-xs font-medium text-slate-400 leading-relaxed flex items-start gap-2 p-2 bg-white/[0.02] rounded-lg">
-                                <span className="text-slate-300 mt-0.5">✦</span>
-                                <span>{sct}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        {/* Colors */}
-                        <div className="space-y-3">
-                          <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
-                            <div className="w-3 h-3 rounded bg-slate-700/20 flex items-center justify-center">
-                              <span className="w-1 h-1 rounded-full bg-slate-700"></span>
-                            </div>
-                            Palette
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            {(localExpert?.sensory_profile?.colors || []).map((clr: string, idx: number) => {
-                              const hexMatch = clr.match(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})/);
-                              const colorHex = hexMatch ? hexMatch[0] : '#38bdf8';
-                              return (
-                                <div key={idx} className="flex items-center gap-2 p-2 bg-white/[0.03] rounded-xl border border-white/5 hover:bg-white/[0.06] hover:border-white/10 transition-all duration-300">
-                                  <span 
-                                    className="w-3.5 h-3.5 rounded-full border border-white/20" 
-                                    style={{ backgroundColor: colorHex }}
-                                  ></span>
-                                  <span className="text-[10px] font-semibold text-slate-300">{clr}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                      </div>
-                    </div>
-
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Enhanced Error Overlay */}
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: 100 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 100 }}
-                className="fixed bottom-10 left-1/2 -translate-x-1/2 w-full max-w-xl px-4 z-50 flex justify-center"
-              >
-                <div className="bg-[#1d1d1f] text-white px-5 py-4 rounded-xl flex items-center gap-4 border border-red-500/30 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)]">
-                  <div className="bg-white/15 p-3 rounded-xl shrink-0">
-                    <RefreshCcw className="w-5 h-5 animate-spin-slow" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-bold text-[10px] uppercase tracking-[0.2em] opacity-80 mb-0.5">Error</p>
-                    <p className="text-sm font-medium leading-tight">{error}</p>
-                  </div>
-                  <button onClick={() => setError(null)} className="p-2 hover:bg-white/15 rounded-xl transition-all duration-300 shrink-0 group/err">
-                    <X className="w-5 h-5 group-hover/err:scale-110 transition-transform duration-300" />
-                  </button>
+        {/* Local guide modal */}
+        {isIntelligenceOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-sm"
+            onClick={() => setIsIntelligenceOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="guide-title"
+              onClick={(e) => e.stopPropagation()}
+              className="flat-card flex max-h-[85vh] w-full max-w-3xl flex-col gap-6 overflow-y-auto p-6 text-left shadow-float sm:p-9"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[13px] text-ink-muted">Local guide</p>
+                  <h2 id="guide-title" className="mt-1 font-display text-[30px] leading-tight text-ink">
+                    {destination || 'Destination'}
+                  </h2>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                <button
+                  onClick={() => setIsIntelligenceOpen(false)}
+                  aria-label="Close local guide"
+                  className="btn-secondary flex h-9 w-9 shrink-0 items-center justify-center"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {localExpert?.summary && (
+                <p className="border-l-2 border-accent/50 pl-4 text-[14px] leading-relaxed text-ink-soft">
+                  {localExpert.summary}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <BriefCard
+                  title={localExpert?.contemporary_behaviors?.title || 'Contemporary behaviours'}
+                  items={localExpert?.contemporary_behaviors?.insights || []}
+                />
+                <BriefCard
+                  title={localExpert?.unwritten_customs?.title || 'Unwritten customs'}
+                  items={localExpert?.unwritten_customs?.insights || []}
+                />
+                <BriefCard
+                  title={localExpert?.folklore_heritage?.title || 'Folklore & hidden heritage'}
+                  items={localExpert?.folklore_heritage?.insights || []}
+                />
+                <BriefCard
+                  title={localExpert?.guidebook_vs_reality?.title || 'Guidebook vs. reality'}
+                  items={localExpert?.guidebook_vs_reality?.insights || []}
+                />
+                <BriefCard
+                  title={localExpert?.authenticity_signals?.title || 'Authenticity signals'}
+                  items={localExpert?.authenticity_signals?.insights || []}
+                  wide
+                />
+
+                <section className="rounded-xl border border-line bg-paper p-5 md:col-span-2">
+                  <h3 className="text-[14px] font-medium text-ink">
+                    {localExpert?.sensory_profile?.title || 'Sensory profile'}
+                  </h3>
+                  <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-3">
+                    <div>
+                      <p className="mb-2 text-[12px] text-ink-muted">Sounds</p>
+                      <ul className="space-y-1.5">
+                        {(localExpert?.sensory_profile?.sounds || []).map((snd: string, idx: number) => (
+                          <li key={idx} className="text-[13px] leading-relaxed text-ink-soft">{snd}</li>
+                        ))}
+                        {(localExpert?.sensory_profile?.sounds || []).length === 0 && (
+                          <li className="text-[13px] text-ink-muted">No details available.</li>
+                        )}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="mb-2 text-[12px] text-ink-muted">Scents</p>
+                      <ul className="space-y-1.5">
+                        {(localExpert?.sensory_profile?.scents || []).map((sct: string, idx: number) => (
+                          <li key={idx} className="text-[13px] leading-relaxed text-ink-soft">{sct}</li>
+                        ))}
+                        {(localExpert?.sensory_profile?.scents || []).length === 0 && (
+                          <li className="text-[13px] text-ink-muted">No details available.</li>
+                        )}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="mb-2 text-[12px] text-ink-muted">Colours</p>
+                      <div className="flex flex-wrap gap-2">
+                        {(localExpert?.sensory_profile?.colors || []).map((clr: string, idx: number) => {
+                          const hexMatch = clr.match(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})/);
+                          const colorHex = hexMatch ? hexMatch[0] : undefined;
+                          return (
+                            <span key={idx} className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink-soft">
+                              <span
+                                className="h-3 w-3 rounded-sm border border-line-strong"
+                                style={{ backgroundColor: colorHex }}
+                              />
+                              {clr}
+                            </span>
+                          );
+                        })}
+                        {(localExpert?.sensory_profile?.colors || []).length === 0 && (
+                          <span className="text-[13px] text-ink-muted">No details available.</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Error toast */}
+        {error && (
+          <div
+            role="alert"
+            className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-start gap-3 rounded-xl border border-negative/30 bg-surface p-4 shadow-float"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-negative" />
+            <p className="flex-1 text-[13px] leading-relaxed text-ink">{error}</p>
+            <button
+              onClick={() => setError(null)}
+              aria-label="Dismiss error"
+              className="-m-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </main>
-      </>
     </div>
   );
 }

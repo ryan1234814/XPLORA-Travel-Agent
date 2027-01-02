@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Compass,
   Search,
@@ -8,19 +7,12 @@ import {
   Globe,
   Wallet,
   Navigation,
-  MapPin,
-  Clock,
-  Sparkles,
   ArrowRight,
-  LayoutDashboard,
-  CalendarDays,
-  ChevronRight,
-  Play,
-  Pause,
-  Volume2,
-  VolumeX,
+  Menu,
+  X,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import ThemeToggle from '../components/ThemeToggle';
 import { useAuth } from '../utils/auth';
 
 /* ------------------------------------------------------------------ *
@@ -123,12 +115,20 @@ const DESTINATIONS: Destination[] = [
   },
 ];
 
+/** Hero reel: five contrasting landscapes from the destinations above. */
+const HERO_SLUGS = ['kyoto', 'santorini', 'patagonia', 'tokyo', 'reykjavik'];
+const HERO_PLACES = HERO_SLUGS
+  .map((slug) => DESTINATIONS.find((d) => d.slug === slug))
+  .filter((d): d is Destination => Boolean(d));
+
+const HERO_INTERVAL_MS = 5500;
+
 const AGENTS = [
   {
     id: 'architect',
     name: 'Itinerary Architect',
     role: 'Sequences your days',
-    blurb: 'Balances pace, distance and opening hours into a day-by-day plan that actually flows on the ground.',
+    blurb: 'Balances pace, distance and opening hours into a day-by-day plan that flows on the ground.',
     Icon: Compass,
   },
   {
@@ -149,14 +149,14 @@ const AGENTS = [
     id: 'budget',
     name: 'Budget Optimizer',
     role: 'Real numbers',
-    blurb: 'Costs in local currency — meals, transit, entries — mapped precisely to the tier you choose.',
+    blurb: 'Costs in local currency — meals, transit, entries — mapped to the tier you choose.',
     Icon: Wallet,
   },
   {
     id: 'transport',
     name: 'Transport Planner',
     role: 'Moves you smartly',
-    blurb: 'Live transit, walking times and route optimisation between every stop on your map.',
+    blurb: 'Live transit, walking times and route planning between every stop on your map.',
     Icon: Navigation,
   },
   {
@@ -172,156 +172,16 @@ const STEPS = [
   {
     title: 'Tell us where',
     body: 'Destination, dates, pace, interests and budget — a short guided flow, not a form to fear.',
-    Icon: MapPin,
   },
   {
-    title: 'The agents architect',
+    title: 'The agents research',
     body: 'Six specialists work in parallel, cross-checking weather, transit, cost and culture against each other.',
-    Icon: Clock,
   },
   {
-    title: 'Explore your journey',
-    body: 'A day-by-day plan with costs, local insight, transport routing and weather — with PDF and calendar export.',
-    Icon: Sparkles,
+    title: 'Follow your days',
+    body: 'A day-by-day plan with costs, local insight, transport routing and weather — ready for PDF and calendar.',
   },
 ];
-
-/* ------------------------------------------------------------------ *
- * Small building blocks
- * ------------------------------------------------------------------ */
-
-const EASE = [0.28, 0.11, 0.32, 1] as const;
-
-/** Fade-and-rise once the element scrolls into view. Respects reduced motion. */
-function Reveal({
-  children,
-  delay = 0,
-  className = '',
-  as: Tag = 'div',
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  className?: string;
-  as?: 'div' | 'section' | 'li' | 'article' | 'header';
-}) {
-  const reduced = useReducedMotion();
-  if (reduced) return <Tag className={className}>{children}</Tag>;
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-80px' }}
-      transition={{ duration: 0.65, delay, ease: EASE }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-/** Background film with graceful poster fallback, pause control and error state. */
-function HeroVideo() {
-  const reduced = useReducedMotion();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(!reduced);
-  const [muted, setMuted] = useState(true);
-
-  // Autoplay only when the user has not asked for reduced motion.
-  useEffect(() => {
-    if (reduced) {
-      setPlaying(false);
-      videoRef.current?.pause();
-    }
-  }, [reduced]);
-
-  const togglePlay = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) {
-      void v.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-    } else {
-      v.pause();
-      setPlaying(false);
-    }
-  };
-
-  const toggleMute = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.muted = !v.muted;
-    setMuted(v.muted);
-  };
-
-  return (
-    <div className="absolute inset-0 overflow-hidden bg-black">
-      {/* Poster paints instantly, so the hero is never an empty void */}
-      <img
-        src="/video/hero-poster.webp"
-        alt=""
-        aria-hidden="true"
-        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-          ready && !failed ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
-
-      {!failed && (
-        <video
-          ref={videoRef}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-            ready ? 'opacity-100' : 'opacity-0'
-          }`}
-          autoPlay={!reduced}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster="/video/hero-poster.webp"
-          aria-hidden="true"
-          tabIndex={-1}
-          onLoadedData={() => setReady(true)}
-          onError={() => setFailed(true)}
-        >
-          <source src="/video/hero.webm" type="video/webm" />
-          <source src="/video/hero.mp4" type="video/mp4" />
-        </video>
-      )}
-
-      {/* Scrims: legibility on the left, depth at the bottom */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(100deg,rgba(0,0,0,0.94)_0%,rgba(0,0,0,0.82)_38%,rgba(0,0,0,0.42)_68%,rgba(0,0,0,0.62)_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black via-black/70 to-transparent"
-      />
-
-      {/* Playback controls — real controls, not decoration */}
-      {!failed && (
-        <div className="absolute bottom-5 right-5 z-20 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={togglePlay}
-            aria-label={playing ? 'Pause background film' : 'Play background film'}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-          >
-            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={toggleMute}
-            aria-label={muted ? 'Unmute background film' : 'Mute background film'}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-          >
-            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------------ *
  * Page
@@ -330,209 +190,321 @@ function HeroVideo() {
 export default function Landing() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const reduced = useReducedMotion();
-  const [dIdx, setDIdx] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
+  // Respect the OS reduced-motion setting for the place reel.
   useEffect(() => {
-    if (reduced) return;
-    const t = setInterval(() => setDIdx((i) => (i + 1) % DESTINATIONS.length), 3200);
-    return () => clearInterval(t);
-  }, [reduced]);
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
 
-  const openDestination = (name: string) => navigate(`/app?dest=${encodeURIComponent(name)}`);
-  const featured = DESTINATIONS[dIdx];
+  // Advance through the featured places; pauses when the tab is hidden.
+  useEffect(() => {
+    if (reduceMotion) return;
+    let timer = window.setInterval(() => {
+      if (!document.hidden) setHeroIndex((i) => (i + 1) % HERO_PLACES.length);
+    }, HERO_INTERVAL_MS);
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.clearInterval(timer);
+      } else {
+        window.clearInterval(timer);
+        timer = window.setInterval(() => setHeroIndex((i) => (i + 1) % HERO_PLACES.length), HERO_INTERVAL_MS);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [reduceMotion]);
+
+  // Warm the remaining hero images once the first slide has painted.
+  useEffect(() => {
+    HERO_PLACES.slice(1).forEach((place) => {
+      const img = new Image();
+      img.src = `/images/hero/${place.slug}.webp`;
+    });
+  }, []);
+
+  const authPath = (mode: 'login' | 'signup', next = '/app') =>
+    `/${mode}?next=${encodeURIComponent(next)}`;
+
+  const openDestination = (name: string) => {
+    const target = `/app?dest=${encodeURIComponent(name)}`;
+    navigate(user ? target : authPath('signup', target));
+  };
+
+  const navLinks = [
+    { href: '#destinations', label: 'Destinations' },
+    { href: '#agents', label: 'Agents' },
+    { href: '#how', label: 'How it works' },
+  ];
+
+  const activePlace = HERO_PLACES[heroIndex];
+  const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <div className="min-h-screen bg-black text-slate-200">
+    <div className="min-h-screen bg-paper text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-[13px] focus:font-medium focus:text-black"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-[13px] focus:font-medium focus:text-paper"
       >
         Skip to content
       </a>
 
       {/* ===== Nav ===== */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/70 backdrop-blur-xl">
-        <nav aria-label="Main" className="mx-auto flex h-14 max-w-wide items-center justify-between px-5">
-          <a href="#main" className="flex items-center gap-2.5 text-slate-100" aria-label="XPLORA home">
-            <BrandMark className="h-4 w-4 text-sky-300" />
-            <span className="text-[15px] font-semibold tracking-tight">XPLORA</span>
+      <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-md">
+        <nav aria-label="Main" className="relative mx-auto flex h-16 max-w-wide items-center justify-between gap-4 px-6">
+          <a href="#main" className="flex items-center gap-2.5 text-ink" aria-label="XPLORA home">
+            <BrandMark className="h-4 w-4 text-accent" />
+            <span className="text-[17px] font-semibold tracking-[-0.01em]">XPLORA</span>
           </a>
 
           <div className="hidden items-center gap-8 md:flex">
-            <a href="#destinations" className="text-[12.5px] text-slate-300 transition-colors hover:text-white">Destinations</a>
-            <a href="#agents" className="text-[12.5px] text-slate-300 transition-colors hover:text-white">Agents</a>
-            <a href="#how" className="text-[12.5px] text-slate-300 transition-colors hover:text-white">How it works</a>
+            {navLinks.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                className="text-[14px] text-ink-soft transition-colors duration-150 hover:text-ink"
+              >
+                {l.label}
+              </a>
+            ))}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="hidden items-center gap-3 md:flex">
+            <ThemeToggle className="h-9 w-9" />
             {user ? (
               <button
                 type="button"
-                onClick={() => navigate('/dashboard')}
-                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] text-slate-300 transition-colors hover:text-white"
+                onClick={() => navigate('/app')}
+                className="btn-accent inline-flex h-9 items-center rounded-lg px-4 text-[14px] font-medium"
               >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                My trips
+                Open app
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => navigate('/login')}
-                className="rounded-full px-3 py-1.5 text-[12.5px] text-slate-300 transition-colors hover:text-white"
-              >
-                Sign in
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate(authPath('login'))}
+                  className="text-[14px] text-ink-soft transition-colors duration-150 hover:text-ink"
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(authPath('signup'))}
+                  className="btn-accent inline-flex h-9 items-center rounded-lg px-4 text-[14px] font-medium"
+                >
+                  Create account
+                </button>
+              </>
             )}
+          </div>
+
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
             <button
               type="button"
-              onClick={() => navigate('/app')}
-              className="rounded-full bg-sky-500 px-4 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-sky-600 active:bg-sky-700"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink"
             >
-              Open app
+              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
           </div>
+
+          {menuOpen && (
+            <div className="absolute inset-x-0 top-full border-b border-line bg-paper px-6 py-4 shadow-soft md:hidden">
+              <div className="flex flex-col gap-1">
+                {navLinks.map((l) => (
+                  <a
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="py-2 text-[15px] text-ink-soft transition-colors hover:text-ink"
+                  >
+                    {l.label}
+                  </a>
+                ))}
+              </div>
+              <div className="mt-3 flex items-center gap-4 border-t border-line pt-4">
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/app')}
+                    className="btn-accent ml-auto inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-medium"
+                  >
+                    Open app
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => { setMenuOpen(false); navigate(authPath('login')); }}
+                      className="text-[14px] text-ink-soft hover:text-ink"
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setMenuOpen(false); navigate(authPath('signup')); }}
+                      className="btn-accent ml-auto inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-medium"
+                    >
+                      Create account
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </nav>
       </header>
 
       <main id="main">
-        {/* ===== Hero ===== */}
-        <section className="relative isolate min-h-[86svh] overflow-hidden">
-          <HeroVideo />
+        {/* ===== Hero: rotating places ===== */}
+        <section className="relative isolate overflow-hidden bg-[#14100c]" aria-label="Featured destinations">
+          <div className="absolute inset-0">
+            {HERO_PLACES.map((place, i) => (
+              <img
+                key={place.slug}
+                src={`/images/hero/${place.slug}.webp`}
+                alt={i === heroIndex ? `${place.name}, ${place.country}` : ''}
+                aria-hidden={i !== heroIndex}
+                loading={i === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                className={`hero-slide absolute inset-0 h-full w-full object-cover ${i === heroIndex ? 'hero-slide-active' : ''}`}
+              />
+            ))}
+          </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[linear-gradient(90deg,rgba(20,16,12,0.88)_0%,rgba(20,16,12,0.64)_44%,rgba(20,16,12,0.16)_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#14100c]/75 to-transparent"
+          />
 
-          <div className="relative mx-auto flex min-h-[86svh] max-w-wide flex-col justify-end px-5 pb-14 pt-28 sm:pb-20">
-            <motion.p
-              initial={reduced ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE }}
-              className="eyebrow mb-5"
-            >
-              Intelligent travel architect
-            </motion.p>
+          <div className="relative mx-auto flex min-h-[84svh] w-full max-w-wide flex-col justify-center px-6 pb-16 pt-20">
+            <div className="max-w-2xl">
+              <h1 className="font-display text-display-xl text-white">
+                Six specialists plan your next trip, day by day
+              </h1>
+              <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-white/85 sm:text-[18px]">
+                Six AI agents research, design and cost your trip in real time — then hand you a
+                day-by-day plan you can actually follow.
+              </p>
 
-            <motion.h1
-              initial={reduced ? false : { opacity: 0, y: 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, delay: 0.06, ease: EASE }}
-              className="max-w-3xl text-display-xl font-semibold text-white"
-            >
-              Journeys built
-              <br />
-              <span className="text-slate-400">around you.</span>
-            </motion.h1>
-
-            <motion.p
-              initial={reduced ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.14, ease: EASE }}
-              className="mt-6 max-w-lg text-[16px] leading-relaxed text-slate-300 sm:text-[18px]"
-            >
-              Six AI agents research, design and cost your trip in real time — then hand you a
-              day-by-day plan you can actually follow.
-            </motion.p>
-
-            <motion.div
-              initial={reduced ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.22, ease: EASE }}
-              className="mt-8 flex flex-wrap items-center gap-3"
-            >
-              <button
-                type="button"
-                onClick={() => navigate('/app')}
-                className="btn-accent group inline-flex items-center gap-2 rounded-full px-6 py-3 text-[14px] font-medium"
-              >
-                Plan a trip
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </button>
-              <a
-                href="#destinations"
-                className="group inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-5 py-3 text-[14px] text-slate-100 backdrop-blur-md transition-colors hover:border-white/35 hover:bg-white/[0.12]"
-              >
-                Browse destinations
-                <ChevronRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </a>
-            </motion.div>
-
-            {/* Live destination ticker — grounds the hero in real places */}
-            <motion.div
-              initial={reduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 1, delay: 0.5 }}
-              className="mt-12 flex items-center gap-4 border-t border-white/[0.12] pt-5"
-            >
-              <span className="shrink-0 whitespace-nowrap text-[10px] uppercase tracking-[0.18em] text-slate-500">Featured now</span>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <AnimatePresence mode="wait">
-                  <motion.button
-                    key={featured.slug}
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                {user ? (
+                  <button
                     type="button"
-                    onClick={() => openDestination(featured.name)}
-                    initial={reduced ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduced ? undefined : { opacity: 0, y: -8 }}
-                    transition={{ duration: 0.4, ease: EASE }}
-                    className="group flex min-w-0 items-center gap-2.5 rounded-full text-[13px] text-white"
+                    onClick={() => navigate('/app')}
+                    className="btn-accent group inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
                   >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
-                    <span className="truncate font-medium">{featured.name}</span>
-                    <span className="hidden truncate text-slate-500 sm:inline">· {featured.blurb}</span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-sky-300" />
-                  </motion.button>
-                </AnimatePresence>
+                    Open app
+                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate(authPath('signup'))}
+                      className="btn-accent group inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
+                    >
+                      Create an account
+                      <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(authPath('login'))}
+                      className="inline-flex h-12 items-center rounded-lg border border-white/35 px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:border-white/60 hover:bg-white/10"
+                    >
+                      Sign in
+                    </button>
+                  </>
+                )}
               </div>
-            </motion.div>
+
+              {/* Place caption + reel controls */}
+              <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-3">
+                <span
+                  key={activePlace?.slug}
+                  className="place-caption font-mono text-[12px] text-white/85"
+                >
+                  {pad(heroIndex + 1)} / {pad(HERO_PLACES.length)} · {activePlace?.name}, {activePlace?.country}
+                </span>
+                <div className="flex items-center gap-1" role="group" aria-label="Choose featured place">
+                  {HERO_PLACES.map((place, i) => (
+                    <button
+                      key={place.slug}
+                      type="button"
+                      onClick={() => setHeroIndex(i)}
+                      aria-label={`Show ${place.name}, ${place.country}`}
+                      aria-pressed={i === heroIndex}
+                      className="px-1 py-2"
+                    >
+                      <span
+                        className={`block h-0.5 rounded-full transition-colors duration-300 ${
+                          i === heroIndex ? 'w-7 bg-white' : 'w-4 bg-white/35 hover:bg-white/60'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
         {/* ===== Destinations ===== */}
-        <section id="destinations" aria-labelledby="destinations-title" className="scroll-mt-16 border-t border-white/[0.07] px-5 py-20 sm:py-28">
+        <section id="destinations" aria-labelledby="destinations-title" className="scroll-mt-16 border-t border-line px-6 py-20 sm:py-28">
           <div className="mx-auto max-w-wide">
-            <Reveal className="mb-10 flex flex-wrap items-end justify-between gap-6">
-              <div className="max-w-xl">
-                <p className="eyebrow mb-3">Where people are going</p>
-                <h2 id="destinations-title" className="text-display-lg font-semibold text-white">
-                  Twelve places to start.
-                </h2>
-              </div>
-              <p className="max-w-sm text-[14px] leading-relaxed text-slate-400">
-                Tap any destination to open the planner with it pre-filled. Or type anywhere on earth.
+            <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
+              <h2 id="destinations-title" className="font-display text-display-lg text-ink">
+                Twelve places to start
+              </h2>
+              <p className="max-w-sm text-[14px] leading-relaxed text-ink-soft">
+                Sign in to open the planner with one of these pre-filled. Or type anywhere on earth.
               </p>
-            </Reveal>
+            </div>
 
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
               {DESTINATIONS.map((d, i) => (
                 <li key={d.slug}>
-                  <Reveal delay={Math.min(i * 0.035, 0.25)}>
-                    <button
-                      type="button"
-                      onClick={() => openDestination(d.name)}
-                      className="group relative block w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0d0d0e] text-left transition-all duration-500 hover:border-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-                    >
-                      <div className="aspect-[3/4] w-full overflow-hidden sm:aspect-[3/2] lg:aspect-[3/4]">
-                        <img
-                          src={`/images/card/${d.slug}.webp`}
-                          alt={`${d.name}, ${d.country}`}
-                          width={720}
-                          height={900}
-                          loading={i < 4 ? 'eager' : 'lazy'}
-                          decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.28,0.11,0.32,1)] group-hover:scale-[1.06]"
-                        />
-                      </div>
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent opacity-90"
+                  <button
+                    type="button"
+                    onClick={() => openDestination(d.name)}
+                    aria-label={`Plan a trip to ${d.name}, ${d.country}`}
+                    className="group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+                  >
+                    <div className="aspect-[4/5] w-full overflow-hidden rounded-xl border border-line bg-raised">
+                      <img
+                        src={`/images/card/${d.slug}.webp`}
+                        alt={`${d.name}, ${d.country}`}
+                        width={720}
+                        height={900}
+                        loading={i < 4 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        className="h-full w-full object-cover"
                       />
-                      <div className="absolute inset-x-0 bottom-0 p-4">
-                        <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">{d.country}</p>
-                        <p className="mt-0.5 text-[16px] font-medium leading-tight text-white">{d.name}</p>
-                        <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-slate-400 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                          {d.blurb}
-                        </p>
-                      </div>
-                    </button>
-                  </Reveal>
+                    </div>
+                    <div className="mt-3 flex items-baseline justify-between gap-3">
+                      <span className="text-[16px] font-medium text-ink transition-colors duration-150 group-hover:text-accent">
+                        {d.name}
+                      </span>
+                      <span className="text-[13px] text-ink-muted">{d.country}</span>
+                    </div>
+                    <p className="mt-1 text-[13px] leading-snug text-ink-soft">{d.blurb}</p>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -540,43 +512,38 @@ export default function Landing() {
         </section>
 
         {/* ===== Agents ===== */}
-        <section id="agents" aria-labelledby="agents-title" className="scroll-mt-16 border-t border-white/[0.07] px-5 py-20 sm:py-28">
+        <section id="agents" aria-labelledby="agents-title" className="scroll-mt-16 border-t border-line px-6 py-20 sm:py-28">
           <div className="mx-auto max-w-wide">
-            <div className="grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
-              <Reveal className="lg:sticky lg:top-24 lg:self-start">
-                <p className="eyebrow mb-4">The crew</p>
-                <h2 id="agents-title" className="text-display-lg font-semibold text-white">
-                  Six agents.
-                  <br />
-                  <span className="text-slate-500">One journey.</span>
+            <div className="grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+              <div className="lg:sticky lg:top-24 lg:self-start">
+                <h2 id="agents-title" className="font-display text-display-lg text-ink">
+                  Six agents, one journey
                 </h2>
-                <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-400">
+                <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ink-soft">
                   Each agent owns one discipline and passes its findings to the next, so nothing about
                   your trip is guessed in isolation.
                 </p>
                 <button
                   type="button"
-                  onClick={() => navigate('/app')}
-                  className="group mt-7 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-sky-300 transition-colors hover:text-sky-200"
+                  onClick={() => navigate(user ? '/app' : authPath('signup'))}
+                  className="group mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
                 >
-                  Try it on your own trip
-                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                  {user ? 'Open the app' : 'Create an account'}
+                  <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </button>
-              </Reveal>
+              </div>
 
-              <ul className="grid gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2">
-                {AGENTS.map((a, i) => (
-                  <li key={a.id}>
-                    <Reveal delay={Math.min(i * 0.045, 0.25)} className="h-full">
-                      <div className="group flex h-full flex-col bg-[#0a0a0b] p-6 transition-colors duration-400 hover:bg-[#141416]">
-                        <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-300 transition-colors duration-300 group-hover:border-sky-500/40 group-hover:bg-sky-500/10">
-                          <a.Icon className="h-4 w-4" />
-                        </div>
-                        <p className="mb-1 text-[10.5px] uppercase tracking-[0.14em] text-slate-500">{a.role}</p>
-                        <h3 className="mb-2 text-[15.5px] font-medium text-white">{a.name}</h3>
-                        <p className="text-[13px] leading-relaxed text-slate-400">{a.blurb}</p>
+              <ul className="divide-y divide-line border-y border-line">
+                {AGENTS.map((a) => (
+                  <li key={a.id} className="flex gap-4 py-5">
+                    <a.Icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                        <h3 className="text-[15px] font-medium text-ink">{a.name}</h3>
+                        <p className="text-[13px] text-ink-muted">{a.role}</p>
                       </div>
-                    </Reveal>
+                      <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">{a.blurb}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -585,111 +552,126 @@ export default function Landing() {
         </section>
 
         {/* ===== How it works ===== */}
-        <section id="how" aria-labelledby="how-title" className="scroll-mt-16 border-t border-white/[0.07] px-5 py-20 sm:py-28">
+        <section id="how" aria-labelledby="how-title" className="scroll-mt-16 border-t border-line px-6 py-20 sm:py-28">
           <div className="mx-auto max-w-wide">
-            <Reveal className="mb-14 max-w-2xl">
-              <p className="eyebrow mb-4">How it works</p>
-              <h2 id="how-title" className="text-display-lg font-semibold text-white">
-                Three steps to
-                <br />
-                <span className="text-slate-500">somewhere new.</span>
+            <div className="mb-14 max-w-2xl">
+              <h2 id="how-title" className="font-display text-display-lg text-ink">
+                Three steps to somewhere new
               </h2>
-            </Reveal>
+            </div>
 
             <ol className="grid gap-10 md:grid-cols-3 md:gap-8">
               {STEPS.map((s, i) => (
                 <li key={s.title}>
-                  <Reveal delay={i * 0.08}>
-                    <div className="mb-5 flex items-center gap-3">
-                      <span className="font-mono text-[11px] text-sky-300">{String(i + 1).padStart(2, '0')}</span>
-                      <span className="h-px flex-1 bg-gradient-to-r from-white/15 to-transparent" />
-                    </div>
-                    <s.Icon className="mb-4 h-5 w-5 text-slate-300" aria-hidden="true" />
-                    <h3 className="mb-2 text-[18px] font-medium text-white">{s.title}</h3>
-                    <p className="text-[13.5px] leading-relaxed text-slate-400">{s.body}</p>
-                  </Reveal>
+                  <div className="mb-5 flex items-center gap-3">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/50">
+                      <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                    </span>
+                    <span className="font-mono text-[12px] text-ink-muted">{pad(i + 1)}</span>
+                    {i < STEPS.length - 1 && (
+                      <span className="ml-1 hidden h-px flex-1 border-t border-dashed border-line-strong md:block" aria-hidden="true" />
+                    )}
+                  </div>
+                  <h3 className="text-[18px] font-medium text-ink">{s.title}</h3>
+                  <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">{s.body}</p>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        {/* ===== Closing CTA over imagery ===== */}
-        <section aria-labelledby="cta-title" className="relative isolate overflow-hidden border-t border-white/[0.07]">
+        {/* ===== Closing CTA ===== */}
+        <section aria-labelledby="cta-title" className="relative isolate overflow-hidden border-t border-line bg-[#14100c]">
           <img
-            src="/images/hero/kyoto.webp"
+            src="/images/hero/patagonia.webp"
             alt=""
             aria-hidden="true"
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-black/80" />
-          <div className="relative mx-auto max-w-wide px-5 py-24 text-center sm:py-32">
-            <Reveal>
-              <h2 id="cta-title" className="mx-auto max-w-2xl text-display-md font-semibold text-white">
-                Your next trip is four days away.
+          <div aria-hidden="true" className="absolute inset-0 bg-[#14100c]/80" />
+          <div className="relative mx-auto max-w-wide px-6 py-24 sm:py-32">
+            <div className="max-w-2xl">
+              <h2 id="cta-title" className="font-display text-display-md text-white">
+                Tell us where you&apos;re going
               </h2>
-              <p className="mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-slate-300">
-                Describe where you want to go. The agents handle the research, pricing and routing.
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/80">
+                Describe the place and your dates. The agents handle the research, pricing and routing.
               </p>
-              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={() => navigate('/app')}
-                  className="btn-accent inline-flex items-center gap-2 rounded-full px-6 py-3 text-[14px] font-medium"
-                >
-                  Start planning
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-                {!user && (
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                {user ? (
                   <button
                     type="button"
-                    onClick={() => navigate('/signup')}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-[14px] text-slate-200 transition-colors hover:border-white/40 hover:text-white"
+                    onClick={() => navigate('/app')}
+                    className="btn-accent inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
                   >
-                    <CalendarDays className="h-4 w-4" />
-                    Create an account
+                    Open app
+                    <ArrowRight className="h-4 w-4" />
                   </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate(authPath('signup'))}
+                      className="btn-accent inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
+                    >
+                      Create an account
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(authPath('login'))}
+                      className="inline-flex h-12 items-center rounded-lg border border-white/35 px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:border-white/60 hover:bg-white/10"
+                    >
+                      Sign in
+                    </button>
+                  </>
                 )}
               </div>
-            </Reveal>
+            </div>
           </div>
         </section>
       </main>
 
       {/* ===== Footer ===== */}
-      <footer className="border-t border-white/[0.07] px-5 py-10">
+      <footer className="border-t border-line px-6 py-10">
         <div className="mx-auto max-w-wide">
           <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2.5">
-              <BrandMark className="h-3.5 w-3.5 text-sky-300" />
-              <span className="text-[13px] font-semibold text-slate-100">XPLORA</span>
-              <span className="text-[11px] text-slate-600">Intelligent Travel Architect</span>
+              <BrandMark className="h-4 w-4 text-accent" />
+              <span className="text-[15px] font-semibold text-ink">XPLORA</span>
+              <span className="text-[13px] text-ink-muted">Day-by-day trip planner</span>
             </div>
-            <nav aria-label="Footer" className="flex items-center gap-6 text-[11.5px] text-slate-500">
-              <a href="#destinations" className="transition-colors hover:text-slate-300">Destinations</a>
-              <a href="#agents" className="transition-colors hover:text-slate-300">Agents</a>
-              <a href="#how" className="transition-colors hover:text-slate-300">How it works</a>
-              <button type="button" onClick={() => navigate('/app')} className="transition-colors hover:text-slate-300">
-                Open app
-              </button>
+            <nav aria-label="Footer" className="flex items-center gap-6 text-[13px] text-ink-soft">
+              <a href="#destinations" className="transition-colors duration-150 hover:text-ink">Destinations</a>
+              <a href="#agents" className="transition-colors duration-150 hover:text-ink">Agents</a>
+              <a href="#how" className="transition-colors duration-150 hover:text-ink">How it works</a>
+              {user ? (
+                <button type="button" onClick={() => navigate('/app')} className="transition-colors duration-150 hover:text-ink">
+                  Open app
+                </button>
+              ) : (
+                <button type="button" onClick={() => navigate(authPath('login'))} className="transition-colors duration-150 hover:text-ink">
+                  Sign in
+                </button>
+              )}
             </nav>
           </div>
 
-          <details className="group mt-8 border-t border-white/[0.05] pt-5">
-            <summary className="cursor-pointer list-none text-[10.5px] text-slate-600 transition-colors hover:text-slate-400">
+          <details className="group mt-8 border-t border-line pt-5">
+            <summary className="cursor-pointer list-none text-[12px] text-ink-muted transition-colors hover:text-ink-soft">
               Photography credits
               <span className="ml-1 inline-block transition-transform group-open:rotate-90">›</span>
             </summary>
-            <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-[10.5px] text-slate-600 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-[12px] text-ink-muted sm:grid-cols-2 lg:grid-cols-3">
               {DESTINATIONS.map((d) => (
                 <li key={d.slug}>
                   <a
                     href={d.credit.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="transition-colors hover:text-slate-400"
+                    className="transition-colors hover:text-ink"
                   >
                     {d.name} — {d.credit.author} ({d.credit.license})
                   </a>

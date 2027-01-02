@@ -8,12 +8,13 @@ const CONTENT_WIDTH = 515;
 const PAGE_BREAK_Y = 750;
 
 // Brand colors
-const DARK = [12, 14, 18] as const;          // #0c0e12
-const PRIMARY = [56, 189, 248] as const;     // #38bdf8
-const INK = [30, 41, 59] as const;           // dark text on white
-const SLATE_BODY = [71, 85, 105] as const;
-const SLATE = [100, 116, 139] as const;
-const SLATE_LIGHT = [148, 163, 184] as const;
+const DARK = [31, 27, 22] as const;          // #1f1b16 ink
+const PRIMARY = [168, 70, 31] as const;      // #a8461f sienna
+const PAPER = [253, 251, 247] as const;      // #fdfbf7 surface
+const INK = [31, 27, 22] as const;           // dark text on paper
+const SLATE_BODY = [94, 85, 74] as const;
+const SLATE = [116, 105, 93] as const;
+const SLATE_LIGHT = [148, 138, 126] as const;
 
 const sanitize = (value: unknown): string => (value == null ? '' : String(value));
 
@@ -43,7 +44,7 @@ export function generateItineraryPDF(
     doc.rect(0, 30, pageWidth, 2, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
+    doc.setTextColor(PAPER[0], PAPER[1], PAPER[2]);
     doc.text('XPLORA', MARGIN_X, 20);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
@@ -83,27 +84,26 @@ export function generateItineraryPDF(
   textBlock(itinerary.trip_title || 'Your Itinerary', 22, 28, INK, 'bold');
   textBlock(itinerary.overview || '', 10, 14, SLATE_BODY);
 
+  const badgeStyle = {
+    fill: [247, 244, 238] as const,
+    border: [225, 216, 203] as const,
+    color: [94, 85, 74] as const,
+  };
   const badges = [
     {
-      label: 'SUSTAINABILITY',
+      label: 'Sustainability',
       value: `Level ${itinerary.sustainability_score ?? 0}%`,
-      fill: [236, 253, 245] as const,
-      border: [167, 243, 208] as const,
-      color: [6, 95, 70] as const,
+      ...badgeStyle,
     },
     {
-      label: 'BUDGET CLASS',
+      label: 'Budget class',
       value: sanitize(itinerary.price_range),
-      fill: [239, 246, 255] as const,
-      border: [191, 219, 254] as const,
-      color: [29, 78, 216] as const,
+      ...badgeStyle,
     },
     {
-      label: 'DURATION',
+      label: 'Duration',
       value: `${days.length} Days`,
-      fill: [255, 251, 235] as const,
-      border: [254, 215, 170] as const,
-      color: [146, 64, 14] as const,
+      ...badgeStyle,
     },
   ];
 
@@ -124,7 +124,7 @@ export function generateItineraryPDF(
     doc.setTextColor(badge.color[0], badge.color[1], badge.color[2]);
     doc.text(badge.label, badgeX + 12, y + 16);
     doc.setFontSize(10);
-    doc.setTextColor(badge.color[0], badge.color[1], badge.color[2]);
+    doc.setTextColor(INK[0], INK[1], INK[2]);
     doc.text(badge.value, badgeX + 12, y + 32);
     badgeX += pillWidth + 10;
   }
@@ -135,8 +135,8 @@ export function generateItineraryPDF(
     const lines = doc.splitTextToSize(note, CONTENT_WIDTH - 24) as string[];
     const boxHeight = lines.length * 13 + 24;
     ensureSpace(boxHeight);
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
+    doc.setFillColor(247, 244, 238);
+    doc.setDrawColor(231, 226, 216);
     doc.roundedRect(MARGIN_X, y, CONTENT_WIDTH, boxHeight, 8, 8, 'FD');
     doc.setDrawColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
     doc.setLineWidth(1.5);
@@ -150,7 +150,7 @@ export function generateItineraryPDF(
 
   // ----- Itinerary days -----
   for (const day of days) {
-    const dayHeader = `DAY ${day.day_number} - ${sanitize(day.theme)}`.toUpperCase();
+    const dayHeader = `Day ${day.day_number} · ${sanitize(day.theme)}`;
     ensureSpace(40);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
@@ -167,7 +167,7 @@ export function generateItineraryPDF(
       textBlock(activity.title || 'Activity', 11, 16, INK, 'bold', 2);
       textBlock(activity.description || '', 9, 13, SLATE_BODY, 'normal', 2);
       if (activity.location) {
-        textBlock(`📍 ${activity.location}`, 9, 13, SLATE, 'normal', 2);
+        textBlock(`Location: ${activity.location}`, 9, 13, SLATE, 'normal', 2);
       }
       if (activity.transport_to_next) {
         const t = activity.transport_to_next;
@@ -201,19 +201,19 @@ export function generateItineraryPDF(
     }
     if ((weather.packing ?? []).length > 0) {
       rows.push('Packing essentials:');
-      for (const item of weather.packing ?? []) rows.push(`• ${sanitize(item)}`);
+      for (const item of weather.packing ?? []) rows.push(`- ${sanitize(item)}`);
     }
 
     const wrappedRows = rows.map((row) => doc.splitTextToSize(row, CONTENT_WIDTH - 24) as string[]);
     const boxHeight = 34 + wrappedRows.reduce((count, rowLines) => count + rowLines.length * 13, 0);
     ensureSpace(boxHeight);
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
+    doc.setFillColor(247, 244, 238);
+    doc.setDrawColor(231, 226, 216);
     doc.roundedRect(MARGIN_X, y, CONTENT_WIDTH, boxHeight, 8, 8, 'FD');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(DARK[0], DARK[1], DARK[2]);
-    doc.text('WEATHER & PACKING', MARGIN_X + 12, y + 18);
+    doc.text('Weather & packing', MARGIN_X + 12, y + 18);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(SLATE_BODY[0], SLATE_BODY[1], SLATE_BODY[2]);

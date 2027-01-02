@@ -1,19 +1,26 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Loader2, Mail, Lock, Sparkles, User } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Loader2, Mail, Lock, UserPlus, User } from 'lucide-react';
 import AuthShell, { Field, FormError, inputClass } from '../components/AuthShell';
-import { apiError, signUp } from '../utils/auth';
+import { apiError, safeNextPath, signUp, useAuth } from '../utils/auth';
 
 const MIN_PASSWORD = 8;
 
 export default function Signup() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const next = safeNextPath(searchParams.get('next'));
+  const { user } = useAuth();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) navigate(next, { replace: true });
+  }, [user, navigate, next]);
 
   const passwordIssue = useMemo(() => {
     if (!password) return 'At least 8 characters.';
@@ -30,22 +37,22 @@ export default function Signup() {
     setError(null);
     try {
       await signUp({ email: email.trim(), password, confirmPassword: confirm, displayName: displayName.trim() });
-      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(apiError(err));
       setBusy(false);
     }
   };
 
+  const loginHref = next !== '/app' ? `/login?next=${encodeURIComponent(next)}` : '/login';
+
   return (
     <AuthShell
-      eyebrow="Get started"
       title="Create your account"
       subtitle="Sign up once and every itinerary the agents build for you is saved to your own dashboard."
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="text-sky-300 font-semibold hover:text-sky-200">
+          <Link to={loginHref} className="font-medium text-accent hover:text-accent-hover">
             Sign in
           </Link>
         </>
@@ -53,9 +60,9 @@ export default function Signup() {
     >
       <FormError message={error} />
       <form onSubmit={onSubmit}>
-        <Field label="Name (Optional)">
+        <Field label="Name (optional)">
           <div className="relative">
-            <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+            <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               type="text"
               maxLength={80}
@@ -70,7 +77,7 @@ export default function Signup() {
 
         <Field label="Email">
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+            <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               type="email"
               required
@@ -83,9 +90,9 @@ export default function Signup() {
           </div>
         </Field>
 
-        <Field label="Password" hint={password && !passwordIssue ? 'Strong enough.' : 'Use at least 8 characters.'}>
+        <Field label="Password" hint={password && !passwordIssue ? 'Strong enough' : 'Use at least 8 characters'}>
           <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+            <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               type="password"
               required
@@ -99,9 +106,9 @@ export default function Signup() {
           </div>
         </Field>
 
-        <Field label="Confirm Password">
+        <Field label="Confirm password">
           <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+            <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               type="password"
               required
@@ -118,10 +125,10 @@ export default function Signup() {
         <button
           type="submit"
           disabled={busy || !email || !!passwordIssue}
-          className="btn-accent w-full py-3.5 rounded-xl font-bold text-sm tracking-[0.12em] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+          className="btn-accent flex h-11 w-full items-center justify-center gap-2 rounded-lg text-[14px] font-medium disabled:cursor-not-allowed"
         >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-          {busy ? 'CREATING ACCOUNT' : 'CREATE ACCOUNT'}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+          {busy ? 'Creating account' : 'Create account'}
         </button>
       </form>
     </AuthShell>

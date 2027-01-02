@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Star, MapPin, Camera, Users, ExternalLink } from 'lucide-react';
+import { Star, MapPin, Camera, ExternalLink } from 'lucide-react';
 
 import { API_BASE_URL } from '../utils/apiBase';
 
@@ -42,9 +42,9 @@ export function PlaceEnrichment({ query, offset = 0 }: { query: string; offset?:
 
   if (loadedKey !== requestKey) {
     return (
-      <div className="animate-pulse bg-white/[0.04] rounded-xl p-4 border border-white/5">
-        <div className="h-32 bg-white/5 rounded-lg mb-3" />
-        <div className="h-3 bg-white/5 rounded w-1/2" />
+      <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="mb-3 h-32 rounded-lg bg-raised" />
+        <div className="h-3 w-1/2 rounded bg-raised" />
       </div>
     );
   }
@@ -56,62 +56,73 @@ export function PlaceEnrichment({ query, offset = 0 }: { query: string; offset?:
   if (!data || (photos.length === 0 && !hasRating && reviews.length === 0)) return null;
 
   const placeName = data.place_name || query;
+  const reviewCount = data.user_ratings_total?.toLocaleString();
 
   return (
-    <div className="bg-white/[0.04] rounded-xl border border-white/10 overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-line bg-surface">
       {photos.length > 0 && (
-        <div className={`grid gap-1 ${photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-px bg-line ${photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {photos.slice(0, 2).map((src, i) => (
-            <img key={`${src}-${i}`} src={src} alt={placeName} className="h-32 w-full object-cover" loading="lazy"
-              onError={(e) => (e.currentTarget.style.display='none')} />
+            <img
+              key={`${src}-${i}`}
+              src={src}
+              alt={placeName}
+              className="h-32 w-full object-cover"
+              loading="lazy"
+              onError={(e) => (e.currentTarget.style.display = 'none')}
+            />
           ))}
         </div>
       )}
-      <div className="p-3.5 space-y-2.5">
+      <div className="space-y-3 p-4">
         {/* The actual place being visited */}
-        <div className="text-sm font-bold text-white flex items-start gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-sky-300 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 text-[15px] font-medium text-ink">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
           <span className="line-clamp-2">{placeName}</span>
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-3">
           {hasRating ? (
-            <div className="flex items-center gap-1.5 text-sky-300">
-              <Star className="w-4 h-4 fill-sky-400" />
-              <span className="font-bold text-white text-sm">{data.rating?.toFixed(1)}</span>
-              <span className="text-[11px] text-slate-400">({data.user_ratings_total?.toLocaleString()})</span>
+            <div className="flex items-center gap-1.5">
+              <Star className="h-4 w-4 fill-accent text-accent" />
+              <span className="text-[14px] font-medium tabular-nums text-ink">{data.rating?.toFixed(1)}</span>
+              {reviewCount && <span className="text-[12px] text-ink-muted">({reviewCount} reviews)</span>}
             </div>
           ) : (
-            <span className="text-[11px] text-slate-500">Rating not verified</span>
+            <span className="text-[12px] text-ink-muted">Rating not verified</span>
           )}
-          <a href={data.google_maps_url} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold tracking-widest text-sky-300 hover:text-sky-300 flex items-center gap-1">
-            <ExternalLink className="w-3 h-3" /> MAPS
+          <a
+            href={data.google_maps_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 text-[12px] text-accent transition-colors hover:text-accent-hover"
+          >
+            Maps <ExternalLink className="h-3 w-3" />
           </a>
         </div>
         {reviews.length > 0 && (
           <div className="space-y-2">
             {reviews.slice(0, 2).map((r, i) => (
-              <div key={i} className="bg-white/[0.03] rounded-lg p-2.5 border border-white/5">
-                <div className="flex items-center gap-1.5 mb-1">
-                  <span className="text-[11px] font-bold text-white">{r.author_name}</span>
-                  <span className="flex">
+              <div key={i} className="rounded-lg border border-line-soft bg-paper p-3">
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className="truncate text-[13px] font-medium text-ink">{r.author_name}</span>
+                  <span className="flex shrink-0">
                     {Array.from({ length: 5 }).map((_, k) => (
-                      <Star key={k} className={`w-2.5 h-2.5 ${k < (r.rating || 0) ? 'fill-sky-400 text-sky-300' : 'text-slate-700'}`} />
+                      <Star
+                        key={k}
+                        className={`h-3 w-3 ${k < (r.rating || 0) ? 'fill-accent text-accent' : 'text-ink-muted/40'}`}
+                      />
                     ))}
                   </span>
-                  <span className="text-[10px] text-slate-500 ml-auto">{r.time}</span>
+                  <span className="ml-auto shrink-0 text-[12px] text-ink-muted">{r.time}</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed line-clamp-3">"{r.text}"</p>
+                <p className="line-clamp-3 text-[13px] leading-relaxed text-ink-soft">{r.text}</p>
               </div>
             ))}
           </div>
         )}
-        <div className="flex items-center gap-2 text-[10px] text-slate-500">
-          <Camera className="w-3 h-3" /> {ATTRIBUTION[data.source] || 'Community'}
-          {hasRating && (
-            <>
-              · <Users className="w-3 h-3" /> {data.user_ratings_total?.toLocaleString()} reviews
-            </>
-          )}
+        <div className="flex items-center gap-1.5 text-[12px] text-ink-muted">
+          <Camera className="h-3.5 w-3.5" />
+          {ATTRIBUTION[data.source] || 'Community'}
         </div>
       </div>
     </div>
