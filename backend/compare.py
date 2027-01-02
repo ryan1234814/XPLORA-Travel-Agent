@@ -210,24 +210,43 @@ def build_comparison(
         }
 
     results = [compare_destination(name, int(month), tier, origin) for name in unique]
+    highlights = compute_highlights(results, origin)
+    return _assemble(results, origin, int(month), tier, highlights)
 
+
+def compute_highlights(
+    results: List[Dict[str, Any]],
+    origin: Optional[Dict[str, Any]],
+) -> Dict[str, Optional[str]]:
     highlights: Dict[str, Optional[str]] = {"cheapest": None, "closest": None, "calmest": None, "warmest": None}
-    if results:
-        cheapest = min(results, key=lambda r: r["daily_cost"]["usd_low"])
-        highlights["cheapest"] = cheapest["name"]
-        warmest = max(results, key=lambda r: r["weather"]["avg_high_c"])
-        highlights["warmest"] = warmest["name"]
-        crowd_rank = {"low": 0, "medium": 1, "high": 2}
-        calmest = min(results, key=lambda r: crowd_rank.get(r["crowd"]["level"], 1))
-        if calmest["crowd"]["level"] != "high":
-            highlights["calmest"] = calmest["name"]
-        if origin:
-            closest = min(results, key=lambda r: r["distance"]["km"])
+    if not results:
+        return highlights
+    cheapest = min(results, key=lambda r: r["daily_cost"]["usd_low"])
+    highlights["cheapest"] = cheapest["name"]
+    warmest = max(results, key=lambda r: r["weather"]["avg_high_c"])
+    highlights["warmest"] = warmest["name"]
+    crowd_rank = {"low": 0, "medium": 1, "high": 2}
+    calmest = min(results, key=lambda r: crowd_rank.get(r["crowd"]["level"], 1))
+    if calmest["crowd"]["level"] != "high":
+        highlights["calmest"] = calmest["name"]
+    if origin:
+        with_distance = [r for r in results if r.get("distance")]
+        if with_distance:
+            closest = min(with_distance, key=lambda r: r["distance"]["km"])
             highlights["closest"] = closest["name"]
+    return highlights
 
+
+def _assemble(
+    results: List[Dict[str, Any]],
+    origin: Optional[Dict[str, Any]],
+    month: int,
+    tier: str,
+    highlights: Dict[str, Optional[str]],
+) -> Dict[str, Any]:
     return {
-        "month": int(month),
-        "month_name": MONTH_NAMES[int(month) - 1],
+        "month": month,
+        "month_name": MONTH_NAMES[month - 1],
         "budget_tier": tier,
         "origin": origin,
         "results": results,

@@ -33,6 +33,21 @@ CURRENCY_INFO: Dict[str, Dict[str, Any]] = {
     "PEN": {"symbol": "S/", "name": "Peruvian Sol", "fx": 3.70},
     "CLP": {"symbol": "CL$", "name": "Chilean Peso", "fx": 920.0},
     "CAD": {"symbol": "C$", "name": "Canadian Dollar", "fx": 1.36},
+    "CHF": {"symbol": "CHF", "name": "Swiss Franc", "fx": 0.88},
+    "CNY": {"symbol": "¥", "name": "Chinese Yuan", "fx": 7.25},
+    "HKD": {"symbol": "HK$", "name": "Hong Kong Dollar", "fx": 7.82},
+    "TWD": {"symbol": "NT$", "name": "Taiwan Dollar", "fx": 32.0},
+    "MYR": {"symbol": "RM", "name": "Malaysian Ringgit", "fx": 4.70},
+    "PHP": {"symbol": "₱", "name": "Philippine Peso", "fx": 56.0},
+    "CZK": {"symbol": "CZK", "name": "Czech Koruna", "fx": 23.0},
+    "HUF": {"symbol": "HUF", "name": "Hungarian Forint", "fx": 360.0},
+    "DKK": {"symbol": "kr", "name": "Danish Krone", "fx": 6.85},
+    "SEK": {"symbol": "kr", "name": "Swedish Krona", "fx": 10.5},
+    "NOK": {"symbol": "kr", "name": "Norwegian Krone", "fx": 10.8},
+    "BRL": {"symbol": "R$", "name": "Brazilian Real", "fx": 5.0},
+    "ARS": {"symbol": "$", "name": "Argentine Peso", "fx": 350.0},
+    "EGP": {"symbol": "E£", "name": "Egyptian Pound", "fx": 48.0},
+    "KES": {"symbol": "KSh", "name": "Kenyan Shilling", "fx": 153.0},
 }
 
 # Tier multipliers applied to the Premier anchor (per person, per day, USD).
@@ -306,12 +321,13 @@ def find_destination(query: str) -> Optional[Dict[str, Any]]:
     if normalized in _BY_KEY:
         return _BY_KEY[normalized]
     parts = [p.strip() for p in normalized.split(",") if p.strip()]
-    for part in parts:
-        if part in _BY_KEY:
-            return _BY_KEY[part]
-    # Tolerate articles / suffixes like "New Delhi, India".
+    # Only match the city part ("Kyoto, Japan" -> Kyoto). Never resolve an
+    # arbitrary "Somewhere, Chile" to a different city just because the country
+    # name appears in the atlas.
     if len(parts) >= 2:
         joined = f"{parts[0]}, {parts[1]}"
         if joined in _BY_KEY:
             return _BY_KEY[joined]
+    if parts and parts[0] in _BY_KEY:
+        return _BY_KEY[parts[0]]
     return None

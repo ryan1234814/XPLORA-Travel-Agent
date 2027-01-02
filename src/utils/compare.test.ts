@@ -49,6 +49,9 @@ test('destination matching is case-insensitive and tolerates country suffixes', 
   assert.equal(matchDestination('  Kyoto, Japan ', FALLBACK_DESTINATION_NAMES), 'Kyoto');
   assert.equal(matchDestination('new delhi, india', FALLBACK_DESTINATION_NAMES), 'New Delhi');
   assert.equal(matchDestination('Atlantis', FALLBACK_DESTINATION_NAMES), null);
+  // Arbitrary places stay as typed so the backend can research them live.
+  assert.equal(matchDestination('Pari', FALLBACK_DESTINATION_NAMES), null);
+  assert.equal(matchDestination('Ljubljana', FALLBACK_DESTINATION_NAMES), null);
   assert.equal(matchDestination('', FALLBACK_DESTINATION_NAMES), null);
 });
 

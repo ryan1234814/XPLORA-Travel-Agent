@@ -69,6 +69,11 @@ export interface CompareResult {
   safety: CompareSafety;
   crowd: CompareCrowd;
   vibes: string[];
+  /** 'atlas' = curated dataset, 'web_search' = live web research on the backend. */
+  source?: 'atlas' | 'web_search' | string;
+  source_label?: string;
+  sources?: Array<{ title: string; url: string }>;
+  research_notes?: string[];
 }
 
 export interface CompareOrigin {
@@ -135,9 +140,10 @@ export function matchDestination(
   const exact = catalog.find((name) => name.toLowerCase() === q);
   if (exact) return exact;
   const first = q.split(',')[0].trim();
-  const byFirst = catalog.find((name) => name.toLowerCase() === first);
-  if (byFirst) return byFirst;
-  return catalog.find((name) => name.toLowerCase().startsWith(first)) ?? null;
+  if (!first) return null;
+  // Exact match only: any other typed place goes to live web research instead
+  // of being silently mapped to a different atlas city.
+  return catalog.find((name) => name.toLowerCase() === first) ?? null;
 }
 
 export function formatLocalCost(symbol: string, value: number): string {

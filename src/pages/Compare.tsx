@@ -98,8 +98,19 @@ function CompareCard({
             {result.country}
           </span>
         </span>
-        <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 font-mono text-[10px] text-ink-muted">
-          {result.currency.code}
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="rounded-full border border-line px-2.5 py-0.5 font-mono text-[10px] text-ink-muted">
+            {result.currency.code}
+          </span>
+          <span
+            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+              result.source === 'web_search'
+                ? 'border-accent/30 bg-accent-soft text-accent'
+                : 'border-line text-ink-muted'
+            }`}
+          >
+            {result.source === 'web_search' ? 'Web research' : 'Atlas'}
+          </span>
         </span>
       </button>
 
@@ -198,6 +209,41 @@ function CompareCard({
           <p className="mt-1.5 text-[12px] leading-relaxed text-ink-muted">{result.crowd.note}</p>
         </Row>
       </div>
+
+      {(result.source === 'web_search' || (result.sources && result.sources.length > 0)) && (
+        <div className="border-t border-line-soft px-5 py-3.5">
+          {result.sources && result.sources.length > 0 && (
+            <>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                Web sources
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {result.sources.slice(0, 3).map((source) => (
+                  <li key={source.url} className="truncate text-[12px]">
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="text-accent underline-offset-2 transition-colors hover:text-accent-hover hover:underline"
+                    >
+                      {source.title || source.url}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {result.research_notes && result.research_notes.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {result.research_notes.map((note) => (
+                <li key={note} className="text-[11px] leading-relaxed text-ink-muted">
+                  {note}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -310,9 +356,11 @@ export default function Compare() {
             Pick the place before the flight.
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">
-            Not sure where to go yet? Put 2 or 3 cities side by side and compare weather for your
+            Not sure where to go yet? Put 2 or 3 places side by side and compare weather for your
             travel month, daily cost, distance from home, best season, safety, crowd level and vibe.
-            Every candidate is plotted on one 3D globe with arcs from your origin.
+            Any place you type works: atlas cities answer instantly, and every other place is
+            researched live from the web by the backend. Every candidate is plotted on one 3D globe
+            with arcs from your origin.
           </p>
         </div>
 
@@ -331,7 +379,7 @@ export default function Compare() {
                     list="compare-destinations"
                     value={picks[index] ?? ''}
                     onChange={(e) => updatePick(index, e.target.value)}
-                    placeholder={index === 0 ? 'e.g. Kyoto' : index === 1 ? 'e.g. Lisbon' : 'e.g. Reykjavík'}
+                    placeholder={index === 0 ? 'e.g. Kyoto' : index === 1 ? 'e.g. Ljubljana' : 'e.g. Valparaíso'}
                     aria-label={index === 2 ? 'Third destination (optional)' : `Destination ${index + 1}`}
                     className="field h-10 w-full pl-8 pr-3 text-[13px] outline-none"
                   />
@@ -348,7 +396,7 @@ export default function Compare() {
                   list="compare-destinations"
                   value={origin}
                   onChange={(e) => setOrigin(e.target.value)}
-                  placeholder="e.g. New Delhi"
+                  placeholder="Any city, e.g. Jaipur"
                   className="field h-10 w-full pl-8 pr-3 text-[13px] outline-none"
                 />
               </div>
@@ -414,9 +462,17 @@ export default function Compare() {
             </div>
           )}
 
+          {loading && (
+            <p className="mt-3 flex items-center gap-2 text-[12px] text-ink-muted">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Checking the atlas and researching any new places with live web search. This can take
+              a few seconds.
+            </p>
+          )}
           <p className="mt-3 text-[12px] leading-relaxed text-ink-muted">
-            Weather, costs, safety and crowd levels are curated planning estimates. Confirm opening
-            hours, entry rules and local advisories before you book.
+            Atlas cities use curated planning estimates. Any other typed place is geocoded and
+            researched from live web results (no AI guesses); figures are estimates. Confirm
+            opening hours, entry rules and local advisories before you book.
           </p>
         </section>
 

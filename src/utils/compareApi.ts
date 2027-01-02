@@ -8,7 +8,8 @@ import type {
 
 const client = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  // Unknown places trigger live geocoding + web searches on the backend.
+  timeout: 90000,
 });
 
 export async function fetchCompareCatalog(): Promise<CompareCatalogItem[]> {

@@ -34,6 +34,7 @@ from db.database import (
 )
 from backend.compare import build_comparison
 from backend.destination_data import find_destination, list_destinations
+from backend.web_compare import build_hybrid_comparison
 from backend import auth
 from config.api_config import get_api_status
 from config.mail_config import get_mail_config
@@ -977,10 +978,15 @@ async def compare_catalog():
 
 
 @app.post("/api/compare-destinations")
-async def compare_destinations_endpoint(req: CompareRequest):
-    """One structured call returns every comparable field for 2-3 destinations."""
+def compare_destinations_endpoint(req: CompareRequest):
+    """One structured call returns every comparable field for 2-3 destinations.
+
+    Cities in the curated atlas answer instantly. Any other typed place is
+    researched live with a real web search and geocoding (no LLM). Uses a sync
+    handler so FastAPI runs the searches in its worker thread pool.
+    """
     try:
-        return build_comparison(
+        return build_hybrid_comparison(
             destinations=req.destinations,
             month=req.month,
             tier=req.budget_tier,
