@@ -500,9 +500,9 @@ function App() {
   // Keep the planner/results view in sync with browser Back/Forward navigation
   // when moving from the planner page to the generated itinerary page.
   useEffect(() => {
-    if (viewParam === 'itinerary' && (itinerary || isLoading)) {
-      setPlannerOpen(false);
-    } else if (!viewParam && !savedTripIdParam && !isLoading && !plannerOpen && !itinerary) {
+    if (viewParam === 'itinerary') {
+      if (itinerary || isLoading) setPlannerOpen(false);
+    } else if (!savedTripIdParam && !isLoading && !itinerary) {
       setPlannerOpen(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -742,7 +742,32 @@ function App() {
         };
       }
 
-      setItinerary(parseAgentField<ItineraryData>(data?.itinerary_planner));
+      const parsedItinerary = parseAgentField<ItineraryData>(data?.itinerary_planner);
+      const hasValidDays = Boolean(
+        parsedItinerary &&
+        typeof parsedItinerary === 'object' &&
+        Array.isArray(parsedItinerary.days) &&
+        parsedItinerary.days.length > 0
+      );
+
+      // The backend can return partial agent_outputs (weather/transport/local)
+      // without `itinerary_planner` when the planner agent times out or errors.
+      // Preserve any real specialist outputs we got and assemble the day plan
+      // via the fallback instead of silently bouncing back to the input form.
+      const finalItinerary = hasValidDays
+        ? parsedItinerary
+        : await webSearchFallback(
+            destination,
+            effectiveDuration,
+            selectedInterests,
+            budget,
+            travelDates,
+            pace,
+            groupSize,
+            groupType,
+          );
+
+      setItinerary(finalItinerary);
       setMobility(parseAgentField<MobilityData>(data?.transport_mobility));
       setWeather(parseAgentField<WeatherData>(data?.weather_analyst));
       setLocalExpert(parseAgentField<LocalExpertData>(data?.local_expert));

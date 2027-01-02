@@ -869,12 +869,12 @@ async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks
 
     except Exception as e:
         print(f"Error in generation: {str(e)}")
-        # Instead of crashing, try to return whatever partial data we have
+        # Only return partial results if the core itinerary_planner actually completed;
+        # otherwise returning 200 without an itinerary causes the frontend to lose its plan.
         try:
-            # If the agent system was created but graph failed, return partial results
             if 'agent_system' in dir() and agent_system:
                 itinerary_data = state.get("agent_outputs", {})
-                if itinerary_data:
+                if itinerary_data and itinerary_data.get("itinerary_planner"):
                     return itinerary_data
         except Exception:
             pass
