@@ -147,6 +147,7 @@ import AskPlace from './pages/AskPlace';
 import SmartPackTracker from './components/SmartPackTracker';
 import { PlaceEnrichment } from './components/PlaceEnrichment';
 import TripRating from './components/TripRating';
+import ItineraryRouteMap from './components/ItineraryRouteMap';
 import { generateItineraryICS, generateItineraryPDF } from './utils/export';
 
 // API Configuration
