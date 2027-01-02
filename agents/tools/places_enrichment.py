@@ -87,9 +87,11 @@ def _google_details(place_id: str) -> Optional[Dict[str, Any]]:
         return None
 
 def _build_photo_url(photo_reference: str, maxwidth: int = 800) -> str:
-    if not GOOGLE_PLACES_API_KEY:
+    """Return a same-origin proxy path so GOOGLE_PLACES_API_KEY never reaches browsers."""
+    if not GOOGLE_PLACES_API_KEY or not photo_reference:
         return ""
-    return f"{PLACES_BASE_URL}/photo?maxwidth={maxwidth}&photo_reference={photo_reference}&key={GOOGLE_PLACES_API_KEY}"
+    safe_width = max(100, min(int(maxwidth or 800), 1600))
+    return f"/api/place-photo?ref={quote_plus(photo_reference)}&maxwidth={safe_width}"
 
 
 def _wikipedia_lookup(query: str) -> Optional[Dict[str, Any]]:

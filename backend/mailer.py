@@ -516,6 +516,10 @@ def send_password_reset_otp(
         return False
 
     if cfg.provider == "console":
+        env = (os.getenv("ENVIRONMENT") or os.getenv("NODE_ENV") or "").strip().lower()
+        if env in ("production", "prod"):
+            print("[mail] Refusing to log password reset OTP via console provider in production.")
+            return False
         _send_via_console_with_body(cfg, to_email, subject, text_body)
         return True
 

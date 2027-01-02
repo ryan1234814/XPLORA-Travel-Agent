@@ -64,16 +64,18 @@ async function webSearchFallback(destination: string, duration: number, interest
         timeout: 10000,
       });
       const html = res.data as string;
-      const links: { title: string; snippet: string; href: string }[] = [];            const sec = typeof document !== 'undefined' ? document.createElement('div') : null;
-      if (!sec) return [];
-      sec.innerHTML = html;
-      sec.querySelectorAll('result__a, result__snippet').forEach((el) => {
+      const links: { title: string; snippet: string; href: string }[] = [];
+      if (typeof DOMParser === 'undefined') return [];
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('.result__a, .result__snippet').forEach((el) => {
         const text = (el.textContent || '').trim();
         if (!text) return;
         if (el.classList.contains('result__a')) {
+          const rawHref = (el.getAttribute('href') || '').replace(/\/uddg=/, '');
+          const safeHref = /^https?:\/\//i.test(rawHref) ? rawHref : '';
           const existing = links[links.length - 1];
           if (existing) existing.title = text;
-          else links.push({ title: text, snippet: '', href: (el.getAttribute('href') || '').replace(/\/uddg=/, '') });
+          else links.push({ title: text, snippet: '', href: safeHref });
         } else if (el.classList.contains('result__snippet') && links.length) {
           links[links.length - 1].snippet = text;
         }
@@ -2112,7 +2114,11 @@ function App() {
                     )}
 
                     <button
-                      onClick={() => livePlot && window.open(livePlot.url, '_blank', 'noopener,noreferrer')}
+                      onClick={() => {
+                        if (livePlot && /^https?:\/\//i.test(livePlot.url)) {
+                          window.open(livePlot.url, '_blank', 'noopener,noreferrer');
+                        }
+                      }}
                       disabled={!livePlot}
                       title={livePlot ? 'Open the route in Google Maps' : 'No route data available yet'}
                       className="btn-secondary flex h-9 w-full items-center justify-center gap-2 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-40"

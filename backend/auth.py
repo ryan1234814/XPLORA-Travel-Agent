@@ -25,6 +25,12 @@ RESET_OTP_TTL_MINUTES = 10
 RESET_OTP_MAX_ATTEMPTS = 5
 
 
+def _is_production() -> bool:
+    return (os.getenv("ENVIRONMENT") or os.getenv("NODE_ENV") or "").strip().lower() in (
+        "production", "prod"
+    )
+
+
 def _jwt_secret() -> bytes:
     secret = (os.getenv("JWT_SECRET") or "").strip()
     if secret:
@@ -32,8 +38,11 @@ def _jwt_secret() -> bytes:
     # Never sign with a hardcoded key: fall back to a per-process random secret
     # so a misconfigured deployment simply invalidates its own sessions.
     generated = secrets.token_bytes(32)
-    print("[AUTH] JWT_SECRET is not set — using a random per-process secret. "
-          "Sessions will be invalidated on restart.")
+    if _is_production():
+        print("[AUTH][CRITICAL] JWT_SECRET is not set in production — sessions will break across workers and restarts!")
+    else:
+        print("[AUTH] JWT_SECRET is not set — using a random per-process secret. "
+              "Sessions will be invalidated on restart.")
     return generated
 
 
@@ -98,20 +107,29 @@ def create_token(user: dict) -> str:
     now = int(time.time())
     payload = {
         "sub": str(user["id"]),
-        "email": user.get("email"),
-        "name": user.get("display_name"),
+        "jti": secrets.token_hex(12),
+        "tv": int(user.get("token_version") or 0),
         "iat": now,
         "exp": now + cookie_max_age(),
     }
     return jwt.encode(payload, _jwt_secret(), algorithm=ALGORITHM)
 
 
-def decode_token(token: str) -> Optional[int]:
-    """Returns the user id carried by a valid token, else None."""
+def decode_token_claims(token: str) -> Optional[dict]:
+    """Returns {'sub': user_id, 'tv': token_version} for a valid token, else None."""
     if not token:
         return None
     try:
         payload = jwt.decode(token, _jwt_secret(), algorithms=[ALGORITHM])
-        return int(payload["sub"])
+        return {
+            "sub": int(payload["sub"]),
+            "tv": int(payload.get("tv") or 0),
+        }
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         return None
+
+
+def decode_token(token: str) -> Optional[int]:
+    """Returns the user id carried by a valid token, else None."""
+    claims = decode_token_claims(token)
+    return claims["sub"] if claims else None

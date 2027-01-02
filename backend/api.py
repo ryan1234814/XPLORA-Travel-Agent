@@ -73,26 +73,54 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(_PROD_ORIGINS | _env_origins),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "Accept"],
 )
+
+_IS_PRODUCTION = (
+    (os.getenv("ENVIRONMENT") or os.getenv("NODE_ENV") or "").strip().lower()
+    in ("production", "prod")
+)
+
+# Simple per-IP sliding-window rate limiter for expensive public endpoints.
+_RATE_BUCKETS: Dict[str, List[float]] = defaultdict(list)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if forwarded:
+        return forwarded[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+def _check_rate_limit(bucket: str, key: str, max_hits: int, window_seconds: int) -> None:
+    now = time.time()
+    full_key = f"{bucket}:{key}"
+    hits = [t for t in _RATE_BUCKETS[full_key] if now - t < window_seconds]
+    if len(hits) >= max_hits:
+        _RATE_BUCKETS[full_key] = hits
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a moment and try again.",
+        )
+    hits.append(now)
+    _RATE_BUCKETS[full_key] = hits
+
 
 @app.get("/")
 async def health_check():
     """Lightweight health endpoint — Render's deploy health check hits `/`.
     Must stay free of DB/agent calls so cold boots respond quickly."""
-    return {
+    payload: Dict[str, Any] = {
         "status": "ok",
         "service": "xplora-backend",
-        # Render injects RENDER_GIT_COMMIT on each deploy — lets us confirm the
-        # live service is running the latest pushed commit.
-        "commit": (os.getenv("RENDER_GIT_COMMIT") or "")[:7] or None,
-        "branch": os.getenv("RENDER_GIT_BRANCH") or None,
-        # Transport only — never exposes the key. "console" means no email
-        # credentials are set on this deployment.
-        "mail_provider": get_mail_config().provider,
-        "api_status": get_api_status(),
     }
+    if not _IS_PRODUCTION:
+        payload["commit"] = (os.getenv("RENDER_GIT_COMMIT") or "")[:7] or None
+        payload["branch"] = os.getenv("RENDER_GIT_BRANCH") or None
+        payload["mail_provider"] = get_mail_config().provider
+        payload["api_status"] = get_api_status()
+    return payload
 
 # ════════════════════════ accounts & sessions ════════════════════════
 
@@ -120,11 +148,17 @@ def _token_from_request(request: Request, bearer_creds: Optional[HTTPAuthorizati
 
 
 async def _resolve_user(request: Request, bearer_creds: BearerCreds) -> Optional[dict]:
-    user_id = auth.decode_token(_token_from_request(request, bearer_creds))
-    if user_id is None:
+    claims = auth.decode_token_claims(_token_from_request(request, bearer_creds))
+    if claims is None:
         return None
     try:
-        return get_user_by_id(user_id)
+        user = get_user_by_id(claims["sub"])
+        if not user:
+            return None
+        # Reject tokens issued before the most recent password reset.
+        if int(claims.get("tv") or 0) != int(user.get("token_version") or 0):
+            return None
+        return user
     except Exception as e:
         print(f"session lookup failed: {e}")
         return None
@@ -267,8 +301,9 @@ def _forgot_rate_limited(key: str) -> bool:
 
 
 @auth_router.post("/forgot-password")
-async def forgot_password(req: ForgotPasswordRequest):
+async def forgot_password(req: ForgotPasswordRequest, request: Request):
     email_key = req.email.lower().strip()
+    _check_rate_limit("forgot_ip", _client_ip(request), max_hits=10, window_seconds=900)
     if _forgot_rate_limited(email_key):
         raise HTTPException(
             status_code=429,
@@ -314,7 +349,8 @@ async def forgot_password(req: ForgotPasswordRequest):
 
 
 @auth_router.post("/reset-password")
-async def reset_password(req: ResetPasswordRequest):
+async def reset_password(req: ResetPasswordRequest, request: Request):
+    _check_rate_limit("reset_ip", _client_ip(request), max_hits=12, window_seconds=900)
     problem = auth.password_problem(req.new_password, req.confirm_password)
     if problem:
         raise HTTPException(status_code=422, detail=problem)
@@ -336,11 +372,18 @@ async def reset_password(req: ResetPasswordRequest):
         auth.verify_password(req.otp, _dummy_hash())
         raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
 
+    # Atomically reserve an attempt slot before verifying so parallel guesses
+    # cannot bypass RESET_OTP_MAX_ATTEMPTS.
+    try:
+        slot_reserved = increment_password_reset_attempts(row["id"], auth.RESET_OTP_MAX_ATTEMPTS)
+    except Exception as e:
+        print(f"reset-password attempt update failed: {e}")
+        raise HTTPException(status_code=503, detail="Could not verify code. Please retry.")
+    if not slot_reserved:
+        auth.verify_password(req.otp, _dummy_hash())
+        raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
+
     if not auth.verify_password(req.otp, row["code_hash"]):
-        try:
-            increment_password_reset_attempts(row["id"])
-        except Exception as e:
-            print(f"reset-password attempt update failed: {e}")
         raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
 
     try:
@@ -672,19 +715,26 @@ async def itinerary_description(req: ItineraryDescriptionRequest):
 
 
 @app.get("/api/scrapling-search")
-async def scrapling_search_endpoint(q: str = "", origin: str = "", destination: str = "", travel_dates: str = ""):
+async def scrapling_search_endpoint(
+    request: Request,
+    q: str = "",
+    origin: str = "",
+    destination: str = "",
+    travel_dates: str = "",
+):
     """Direct FAST Scrapling search — returns travel details + flight links for any destination."""
+    _check_rate_limit("scrapling", _client_ip(request), max_hits=20, window_seconds=60)
     if not q and not destination:
         raise HTTPException(status_code=400, detail="Query or destination required")
-    dest = destination or q
+    dest = (destination or q)[:120]
     try:
         from agents.tools.scrapling_search import scrapling_travel_search
         agent_system = get_agent_system()  # ensure init
-        data = scrapling_travel_search(dest, origin=origin, travel_dates=travel_dates)
+        data = scrapling_travel_search(dest, origin=origin[:120], travel_dates=travel_dates[:120])
         return data
     except Exception as e:
         print(f"Error in scrapling-search: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Search temporarily unavailable. Please retry.")
 
 
 @app.post("/api/generate-itinerary")
@@ -865,8 +915,46 @@ async def get_trip_rating(destination: str = "", limit: int = 20):
     return {"ratings": ratings, "stats": stats}
 
 
+@app.get("/api/place-photo")
+async def place_photo_proxy(request: Request, ref: str, maxwidth: int = 800):
+    """Server-side proxy for Google Places photos so GOOGLE_PLACES_API_KEY is never
+    exposed to browsers in image URLs."""
+    _check_rate_limit("place_photo", _client_ip(request), max_hits=60, window_seconds=60)
+    clean_ref = (ref or "").strip()
+    if not clean_ref or len(clean_ref) > 600 or any(c in clean_ref for c in ("/", "\\", "?", "&", "#")):
+        raise HTTPException(status_code=400, detail="Invalid photo reference")
+    api_key = (os.getenv("GOOGLE_PLACES_API_KEY") or "").strip()
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Photo service unavailable")
+    safe_width = max(100, min(int(maxwidth or 800), 1600))
+    try:
+        import requests as _requests
+        upstream = _requests.get(
+            "https://maps.googleapis.com/maps/api/place/photo",
+            params={"maxwidth": safe_width, "photo_reference": clean_ref, "key": api_key},
+            timeout=10,
+            allow_redirects=True,
+        )
+        if upstream.status_code != 200 or not upstream.content:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        media_type = (upstream.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
+        if not media_type.startswith("image/"):
+            raise HTTPException(status_code=502, detail="Unexpected photo response")
+        return Response(
+            content=upstream.content,
+            media_type=media_type,
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"place-photo proxy error: {e}")
+        raise HTTPException(status_code=502, detail="Could not load photo")
+
+
 @app.get("/api/place-enrichment")
-async def place_enrichment(q: str, offset: int = 0, use_cache: bool = True):
+async def place_enrichment(request: Request, q: str, offset: int = 0, use_cache: bool = True):
+    _check_rate_limit("place_enrichment", _client_ip(request), max_hits=30, window_seconds=60)
     if not q or not q.strip():
         raise HTTPException(status_code=400, detail="q required")
     q = q.strip()[:300]
@@ -900,11 +988,12 @@ async def place_enrichment(q: str, offset: int = 0, use_cache: bool = True):
 
 
 @app.post("/api/places-batch")
-async def places_batch(body: Dict[str, Any]):
+async def places_batch(request: Request, body: Dict[str, Any]):
+    _check_rate_limit("places_batch", _client_ip(request), max_hits=15, window_seconds=60)
     queries = body.get("queries", [])
     if not isinstance(queries, list) or not queries:
         raise HTTPException(status_code=400, detail="queries list required")
-    queries = [str(x).strip() for x in queries if str(x).strip()][:10]
+    queries = [str(x).strip()[:200] for x in queries if str(x).strip()][:10]
     try:
         from agents.tools.places_enrichment import enrich_place
         from concurrent.futures import ThreadPoolExecutor
@@ -930,11 +1019,11 @@ async def places_batch(body: Dict[str, Any]):
                             pass
                     except Exception as e:
                         print(f"batch enrich {qq} failed: {e}")
-                        results[qq] = {"query": qq, "rating": None, "photos": [], "reviews": [], "error": str(e)}
+                        results[qq] = {"query": qq, "rating": None, "photos": [], "reviews": [], "error": "Lookup failed"}
         return {"results": results}
     except Exception as e:
         print(f"places-batch error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Batch lookup failed")
 
 
 

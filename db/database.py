@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS users (
     email_lower    TEXT GENERATED ALWAYS AS (lower(email)) STORED UNIQUE,
     password_hash  TEXT NOT NULL,
     display_name   TEXT,
+    token_version  INT NOT NULL DEFAULT 0,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -227,6 +228,9 @@ def ensure_schema() -> None:
         return
     with _db() as conn:
         conn.execute(SCHEMA)
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0"
+        )
     _schema_ready = True
 
 
@@ -242,7 +246,7 @@ def bootstrap() -> bool:
 
 # ─────────────────────────── users ───────────────────────────
 
-_USER_PUBLIC = "id, email, display_name, created_at"
+_USER_PUBLIC = "id, email, display_name, created_at, token_version"
 
 
 def create_user(email, password_hash, display_name=None):
@@ -275,7 +279,7 @@ def get_user_by_id(user_id):
 def get_password_hash(email):
     """Internal helper for the sign-in path: returns the row with the hash."""
     return query_one(
-        "SELECT id, email, display_name, created_at, password_hash "
+        "SELECT id, email, display_name, created_at, token_version, password_hash "
         "FROM users WHERE email_lower = lower(%s)",
         (email.strip(),),
     )
@@ -335,10 +339,19 @@ def get_latest_password_reset_otp(user_id):
     )
 
 
-def increment_password_reset_attempts(otp_id):
-    execute(
-        "UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = %s",
-        (otp_id,),
+def increment_password_reset_attempts(otp_id, max_attempts=5):
+    """Atomically bump attempt count while below max_attempts.
+
+    Returns True if the attempt slot was reserved, False if already exhausted
+    or consumed (closing the parallel-guess race window).
+    """
+    return (
+        execute(
+            "UPDATE password_reset_otps SET attempts = attempts + 1 "
+            "WHERE id = %s AND consumed_at IS NULL AND attempts < %s",
+            (otp_id, int(max_attempts)),
+        )
+        > 0
     )
 
 
@@ -352,7 +365,7 @@ def consume_password_reset_otp(otp_id, user_id):
 
 def update_user_password(user_id, password_hash):
     return execute(
-        "UPDATE users SET password_hash = %s WHERE id = %s",
+        "UPDATE users SET password_hash = %s, token_version = token_version + 1 WHERE id = %s",
         (password_hash, user_id),
     )
 
