@@ -279,34 +279,22 @@ export default function Landing() {
             ))}
           </div>
 
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-2 md:flex">
             <ThemeToggle className="h-9 w-9" />
-            {user ? (
-              <button
-                type="button"
-                onClick={() => navigate('/app')}
-                className="btn-accent inline-flex h-9 items-center rounded-lg px-4 text-[14px] font-medium"
-              >
-                Open app
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => navigate(authPath('login'))}
-                  className="text-[14px] text-ink-soft transition-colors duration-150 hover:text-ink"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(authPath('signup'))}
-                  className="btn-accent inline-flex h-9 items-center rounded-lg px-4 text-[14px] font-medium"
-                >
-                  Create account
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate(authPath('login'))}
+              className="btn-secondary inline-flex h-9 items-center rounded-lg px-4 text-[14px] font-medium"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(authPath('signup'))}
+              className="btn-accent inline-flex h-9 items-center rounded-lg px-4 text-[14px] font-medium"
+            >
+              Create account
+            </button>
           </div>
 
           <div className="flex items-center gap-2 md:hidden">
@@ -336,33 +324,21 @@ export default function Landing() {
                   </a>
                 ))}
               </div>
-              <div className="mt-3 flex items-center gap-4 border-t border-line pt-4">
-                {user ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/app')}
-                    className="btn-accent ml-auto inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-medium"
-                  >
-                    Open app
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => { setMenuOpen(false); navigate(authPath('login')); }}
-                      className="text-[14px] text-ink-soft hover:text-ink"
-                    >
-                      Sign in
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setMenuOpen(false); navigate(authPath('signup')); }}
-                      className="btn-accent ml-auto inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-medium"
-                    >
-                      Create account
-                    </button>
-                  </>
-                )}
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-4">
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); navigate(authPath('login')); }}
+                  className="btn-secondary inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-medium"
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); navigate(authPath('signup')); }}
+                  className="btn-accent inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-medium"
+                >
+                  Create account
+                </button>
               </div>
             </div>
           )}
@@ -405,34 +381,21 @@ export default function Landing() {
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                {user ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/app')}
-                    className="btn-accent group inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
-                  >
-                    Open app
-                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => navigate(authPath('signup'))}
-                      className="btn-accent group inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
-                    >
-                      Create an account
-                      <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate(authPath('login'))}
-                      className="inline-flex h-12 items-center rounded-lg border border-white/35 px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:border-white/60 hover:bg-white/10"
-                    >
-                      Sign in
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  onClick={() => navigate(authPath('signup'))}
+                  className="btn-accent group inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
+                >
+                  Create an account
+                  <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(authPath('login'))}
+                  className="inline-flex h-12 items-center rounded-lg border border-white/35 px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:border-white/60 hover:bg-white/10"
+                >
+                  Sign in
+                </button>
               </div>
 
               {/* Place caption + reel controls */}
@@ -561,10 +524,10 @@ export default function Landing() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => navigate(user ? '/app' : authPath('signup'))}
+                  onClick={() => navigate(authPath('signup'))}
                   className="group mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
                 >
-                  {user ? 'Open the app' : 'Create an account'}
+                  Create an account
                   <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </button>
               </div>
@@ -636,34 +599,21 @@ export default function Landing() {
                 Describe the place and your dates. The agents handle the research, pricing and routing.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                {user ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/app')}
-                    className="btn-accent inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
-                  >
-                    Open app
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => navigate(authPath('signup'))}
-                      className="btn-accent inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
-                    >
-                      Create an account
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate(authPath('login'))}
-                      className="inline-flex h-12 items-center rounded-lg border border-white/35 px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:border-white/60 hover:bg-white/10"
-                    >
-                      Sign in
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  onClick={() => navigate(authPath('signup'))}
+                  className="btn-accent inline-flex h-12 items-center gap-2 rounded-lg px-6 text-[14px] font-medium"
+                >
+                  Create an account
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(authPath('login'))}
+                  className="inline-flex h-12 items-center rounded-lg border border-white/35 px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:border-white/60 hover:bg-white/10"
+                >
+                  Sign in
+                </button>
               </div>
             </div>
           </div>
@@ -683,15 +633,9 @@ export default function Landing() {
               <a href="#destinations" className="transition-colors duration-150 hover:text-ink">Destinations</a>
               <a href="#agents" className="transition-colors duration-150 hover:text-ink">Agents</a>
               <a href="#how" className="transition-colors duration-150 hover:text-ink">How it works</a>
-              {user ? (
-                <button type="button" onClick={() => navigate('/app')} className="transition-colors duration-150 hover:text-ink">
-                  Open app
-                </button>
-              ) : (
-                <button type="button" onClick={() => navigate(authPath('login'))} className="transition-colors duration-150 hover:text-ink">
-                  Sign in
-                </button>
-              )}
+              <button type="button" onClick={() => navigate(authPath('login'))} className="transition-colors duration-150 hover:text-ink">
+                Sign in
+              </button>
             </nav>
           </div>
 
