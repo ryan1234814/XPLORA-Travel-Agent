@@ -8,8 +8,10 @@ row without any LLM. Everything is deterministic parsing of search snippets.
 
 from __future__ import annotations
 
+import copy
 import re
 import statistics
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -60,6 +62,9 @@ COUNTRY_CURRENCY: Dict[str, str] = {
 _SYMBOL_CURRENCY = {"€": "EUR", "£": "GBP", "₹": "INR", "฿": "THB", "₺": "TRY", "₩": "KRW", "₫": "VND", "₱": "PHP"}
 
 SOURCE_LABELS = {"atlas": "Atlas data", "web_search": "Live web research"}
+
+_RESEARCH_CACHE: Dict[str, tuple] = {}
+_CACHE_TTL_SECONDS = 3600
 
 _SAFE_URL_RE = re.compile(r"^https?://", re.I)
 _MONEY_RE = re.compile(r"(?:\$|USD\s?)(\d[\d,]*(?:\.\d+)?)", re.I)
@@ -269,28 +274,38 @@ def parse_peak_months(results: List[Dict[str, str]]) -> List[int]:
 
 def parse_safety_score(results: List[Dict[str, str]]) -> int:
     text = _snippet_text(results).lower()
-    score = 3.5
-    score += 1.4 * text.count("very safe")
-    score += 1.0 * text.count("extremely safe")
+    # Search engines often drop spaces around bold keywords ("violentcrime").
+    text = re.sub(r"(violent|petty|low|high|street|organized)\s*crime", r"\1 crime", text)
+    text = re.sub(r"travel\s*advis", "travel advis", text)
+    text = re.sub(r"pick\s*pocket", "pickpocket", text)
+    score = 3.2
+    score += 1.6 * text.count("very safe")
+    score += 1.6 * text.count("extremely safe")
+    score += 0.8 * text.count("safest")
+    score += 0.8 * text.count("low risk")
     score += 0.5 * text.count("generally safe")
     score += 0.8 * text.count("low crime")
+    score += 0.4 * text.count("low violent crime")
+    score += 0.8 * text.count("violent crime is uncommon")
+    score += 0.8 * text.count("violent crime is rare")
+    score += 0.5 * text.count("safer")
     score += 0.6 * text.count("safe for tourists")
-    score += 0.4 * text.count("safe to")
-    score += 0.5 * text.count("violent crime is uncommon")
-    score += 0.5 * text.count("violent crime is rare")
-    score += 0.4 * text.count("peaceful")
-    score -= 0.4 * text.count("pickpocket")
-    score -= 0.5 * text.count("petty crime")
-    score -= 0.5 * text.count("purse snatching")
-    score -= 0.5 * text.count("travel advisory")
-    score -= 0.5 * text.count("caution")
-    score -= 0.7 * text.count("scam")
-    score -= 1.0 * text.count("avoid")
-    score -= 0.8 * text.count("dangerous")
-    score -= 2.0 * text.count("high crime")
-    score -= 2.0 * text.count("widespread crime")
-    score -= 2.0 * text.count("crime is widespread")
-    score -= 1.2 * text.count("unrest")
+    score += 0.3 * text.count("peaceful")
+    score -= 0.35 * text.count("pickpocket")
+    score -= 0.35 * text.count("petty crime")
+    score -= 0.3 * text.count("petty theft")
+    score -= 0.25 * text.count("purse snatching")
+    score -= 0.2 * text.count("travel advis")
+    score -= 0.35 * text.count("caution")
+    score -= 0.25 * text.count("scam")
+    score -= 0.2 * text.count("avoid")
+    score -= 0.6 * text.count("dangerous")
+    score -= 1.8 * text.count("high crime")
+    score -= 1.8 * text.count("widespread crime")
+    score -= 1.5 * text.count("crime is widespread")
+    score -= 1.2 * text.count("violent crime is common")
+    score -= 2.0 * text.count("do not travel")
+    score -= 0.8 * text.count("unrest")
     rounded = int(round(score))
     return max(1, min(5, rounded))
 
@@ -337,7 +352,7 @@ def detect_currency(country: str, snippets: List[Dict[str, str]]) -> Dict[str, A
     return {"symbol": info["symbol"], "code": code, "name": info["name"]}
 
 
-def _safe_search(query: str, max_results: int = 4) -> List[Dict[str, str]]:
+def _safe_search(query: str, max_results: int = 3) -> List[Dict[str, str]]:
     """Run one real web search. DuckDuckGo first (best snippets), Scrapling second. Never raises."""
     try:
         from agents.tools.travel import _ddgs_search
@@ -393,21 +408,34 @@ def research_origin(name: str) -> Dict[str, Any]:
     }
 
 
-def research_destination(
+def _cache_get(key: str) -> Optional[Dict[str, Any]]:
+    entry = _RESEARCH_CACHE.get(key)
+    if not entry:
+        return None
+    stored_at, value = entry
+    if time.time() - stored_at > _CACHE_TTL_SECONDS:
+        _RESEARCH_CACHE.pop(key, None)
+        return None
+    return value
+
+
+def _cache_set(key: str, value: Dict[str, Any]) -> None:
+    if len(_RESEARCH_CACHE) > 200:
+        # Cheap bound so a long-running process cannot grow without limit.
+        for stale in list(_RESEARCH_CACHE.keys())[:100]:
+            _RESEARCH_CACHE.pop(stale, None)
+    _RESEARCH_CACHE[key] = (time.time(), value)
+
+
+def _research_from_geo(
     name: str,
+    geo: Dict[str, Any],
     month: int,
     tier: str,
-    origin: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Build one comparison row from geocoding + live web search (no LLM)."""
-    geo = geocode(name)
-    if not geo or geo.get("lat") is None:
-        raise ValueError(f"Could not locate '{name}'. Check the spelling or add the country name.")
-    lat = float(geo.get("lat"))
-    lng = float(geo.get("lng"))
-    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
-        raise ValueError(f"Could not locate '{name}'. Check the spelling or add the country name.")
-
+    """Build one web-researched row from pre-resolved coordinates (no LLM)."""
+    lat = float(geo["lat"])
+    lng = float(geo["lng"])
     month_name = MONTH_NAMES[month - 1]
     display_name = name.strip().split(",")[0].strip() or name.strip()
     country = detect_country(str(geo.get("display_name") or ""))
@@ -423,7 +451,7 @@ def research_destination(
     with ThreadPoolExecutor(max_workers=len(queries)) as pool:
         futures = {pool.submit(_safe_search, q): key for key, q in queries.items()}
         try:
-            for future in as_completed(futures, timeout=22):
+            for future in as_completed(futures, timeout=18):
                 key = futures[future]
                 try:
                     all_results[key] = future.result()
@@ -453,7 +481,7 @@ def research_destination(
 
     rain_index = parse_rain_index(weather_results)
     if rain_index < 0:
-        rain_index = 1 if abs(lat) < 35 else 1
+        rain_index = 1
     high_int = int(round(high))
     low_int = int(round(low))
     rain_text = rain_label(rain_index)
@@ -512,18 +540,13 @@ def research_destination(
 
     pseudo_dest = {"premier_usd": premier_usd, "currency": currency["code"]}
     daily_cost = daily_cost_for(pseudo_dest, tier)
-    distance = (
-        distance_for(origin, {"lat": lat, "lng": lng})
-        if origin
-        else None
-    )
 
     combined = weather_results + cost_results + season_results + safety_results + vibe_results
     sources = _source_links(combined, limit=4)
     if climate_from_model and sources:
         notes.append("Web results were used for season, cost, safety and vibe fields.")
 
-    row: Dict[str, Any] = {
+    return {
         "name": display_name,
         "country": country,
         "lat": lat,
@@ -531,7 +554,7 @@ def research_destination(
         "currency": currency,
         "weather": weather,
         "daily_cost": daily_cost,
-        "distance": distance,
+        "distance": None,
         "best_season": best_season,
         "safety": safety,
         "crowd": crowd,
@@ -541,6 +564,30 @@ def research_destination(
         "sources": sources,
         "research_notes": notes,
     }
+
+
+def research_destination(
+    name: str,
+    month: int,
+    tier: str,
+    origin: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Geocode + live web research for a single destination, with caching."""
+    geo = geocode(name)
+    if not geo or geo.get("lat") is None:
+        raise ValueError(f"Could not locate '{name}'. Check the spelling or add the country name.")
+    lat = float(geo.get("lat"))
+    lng = float(geo.get("lng"))
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise ValueError(f"Could not locate '{name}'. Check the spelling or add the country name.")
+
+    cache_key = f"{name.strip().lower()}|{month}|{tier}"
+    cached = _cache_get(cache_key)
+    if cached is None:
+        cached = _research_from_geo(name, geo, month, tier)
+        _cache_set(cache_key, cached)
+    row = copy.deepcopy(cached)
+    row["distance"] = distance_for(origin, {"lat": row["lat"], "lng": row["lng"]}) if origin else None
     return row
 
 
@@ -570,8 +617,11 @@ def build_hybrid_comparison(
     if origin_name and origin_name.strip():
         origin = research_origin(origin_name)
 
-    results: List[Dict[str, Any]] = []
-    for name in unique:
+    # Resolve atlas rows up front and geocode unknown places sequentially
+    # (OpenStreetMap asks for one request per second).
+    rows: List[Optional[Dict[str, Any]]] = []
+    pending: List[Tuple[int, str, Dict[str, Any]]] = []
+    for index, name in enumerate(unique):
         found = find_destination(name)
         if found:
             from backend.compare import compare_destination
@@ -579,9 +629,48 @@ def build_hybrid_comparison(
             row = compare_destination(name, month, tier, origin)
             row["source"] = "atlas"
             row["source_label"] = SOURCE_LABELS["atlas"]
-            results.append(row)
+            rows.append(row)
         else:
-            results.append(research_destination(name, month, tier, origin))
+            geo = geocode(name)
+            if not geo or geo.get("lat") is None:
+                raise ValueError(f"Could not locate '{name}'. Check the spelling or add the country name.")
+            lat = float(geo.get("lat"))
+            lng = float(geo.get("lng"))
+            if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+                raise ValueError(f"Could not locate '{name}'. Check the spelling or add the country name.")
+            rows.append(None)
+            pending.append((index, name, geo))
 
+    # Unknown places run their web searches in parallel with each other.
+    if pending:
+        with ThreadPoolExecutor(max_workers=min(3, len(pending))) as pool:
+            futures = {}
+            for index, name, geo in pending:
+                cache_key = f"{name.strip().lower()}|{month}|{tier}"
+                cached = _cache_get(cache_key)
+                if cached is not None:
+                    row = copy.deepcopy(cached)
+                    row["distance"] = (
+                        distance_for(origin, {"lat": row["lat"], "lng": row["lng"]}) if origin else None
+                    )
+                    rows[index] = row
+                    continue
+                futures[pool.submit(_research_from_geo, name, geo, month, tier)] = (index, cache_key)
+
+            for future in as_completed(futures):
+                index, cache_key = futures[future]
+                try:
+                    row = future.result()
+                except Exception as exc:
+                    print(f"[Compare] research failed: {exc}")
+                    raise ValueError("Web research failed for one destination. Please retry.")
+                _cache_set(cache_key, row)
+                row = copy.deepcopy(row)
+                row["distance"] = (
+                    distance_for(origin, {"lat": row["lat"], "lng": row["lng"]}) if origin else None
+                )
+                rows[index] = row
+
+    results = [row for row in rows if row is not None]
     highlights = compute_highlights(results, origin)
     return _assemble(results, origin, month, tier, highlights)
