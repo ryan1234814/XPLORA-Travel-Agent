@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Star, MapPin, Camera, ExternalLink } from 'lucide-react';
 
-import { API_BASE_URL } from '../utils/apiBase';
+import { API_BASE_URL, apiAssetUrl } from '../utils/apiBase';
 
 interface PlaceData {
   query: string;
@@ -30,7 +30,7 @@ export function PlaceEnrichment({ query, offset = 0 }: { query: string; offset?:
   useEffect(() => {
     if (!query) return;
     let cancelled = false;
-    axios.get(`${API_BASE_URL}/api/place-enrichment`, { params: { q: query, offset }, timeout: 60000 })
+    axios.get(`${API_BASE_URL}/api/place-enrichment`, { params: { q: query, offset }, timeout: 60000, withCredentials: true })
       .then(res => { if (!cancelled) { setData(res.data); setLoadedKey(requestKey); } })
       // Unresolvable place: fall through to the guard below, which renders nothing
       // rather than invented imagery.
@@ -65,7 +65,7 @@ export function PlaceEnrichment({ query, offset = 0 }: { query: string; offset?:
           {photos.slice(0, 2).map((src, i) => (
             <img
               key={`${src}-${i}`}
-              src={src}
+              src={apiAssetUrl(src)}
               alt={placeName}
               className="h-32 w-full object-cover"
               loading="lazy"

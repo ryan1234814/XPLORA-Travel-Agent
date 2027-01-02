@@ -8,7 +8,7 @@ header is accepted as an alternative for API clients and tests.
 import os
 import secrets
 import time
-from typing import Optional
+from typing import Optional, Tuple
 
 import bcrypt
 import jwt
@@ -25,16 +25,23 @@ RESET_OTP_TTL_MINUTES = 10
 RESET_OTP_MAX_ATTEMPTS = 5
 
 
+_fallback_secret: Optional[bytes] = None
+
+
 def _jwt_secret() -> bytes:
     secret = (os.getenv("JWT_SECRET") or "").strip()
     if secret:
         return secret.encode()
     # Never sign with a hardcoded key: fall back to a per-process random secret
-    # so a misconfigured deployment simply invalidates its own sessions.
-    generated = secrets.token_bytes(32)
-    print("[AUTH] JWT_SECRET is not set — using a random per-process secret. "
-          "Sessions will be invalidated on restart.")
-    return generated
+    # so a misconfigured deployment simply invalidates its own sessions. Cache
+    # the generated secret: regenerating it per call made every token fail to
+    # decode, silently logging every user out even within one process.
+    global _fallback_secret
+    if _fallback_secret is None:
+        _fallback_secret = secrets.token_bytes(32)
+        print("[AUTH] JWT_SECRET is not set — using a random per-process secret. "
+              "Sessions will be invalidated on restart.")
+    return _fallback_secret
 
 
 def cookie_max_age() -> int:
@@ -100,18 +107,21 @@ def create_token(user: dict) -> str:
         "sub": str(user["id"]),
         "email": user.get("email"),
         "name": user.get("display_name"),
+        # Session generation: bumped on password reset so every previously
+        # issued token is rejected (see db.update_user_password).
+        "ver": int(user.get("token_version") or 0),
         "iat": now,
         "exp": now + cookie_max_age(),
     }
     return jwt.encode(payload, _jwt_secret(), algorithm=ALGORITHM)
 
 
-def decode_token(token: str) -> Optional[int]:
-    """Returns the user id carried by a valid token, else None."""
+def decode_token(token: str) -> Optional[Tuple[int, int]]:
+    """Returns ``(user_id, token_version)`` for a valid token, else None."""
     if not token:
         return None
     try:
         payload = jwt.decode(token, _jwt_secret(), algorithms=[ALGORITHM])
-        return int(payload["sub"])
+        return int(payload["sub"]), int(payload.get("ver") or 0)
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         return None

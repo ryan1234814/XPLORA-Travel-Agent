@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import List, Optional, Dict, Any, ClassVar
@@ -20,14 +21,16 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agents.agents import LangTravelAgents, TravelPlanState
 from db.database import (
     bootstrap as db_bootstrap,
+    claim_password_reset_attempt,
     consume_password_reset_otp,
     create_journal_entry,
     create_password_reset_otp,
     create_user, delete_itinerary, delete_journal_entry, get_itinerary,
     get_journal_entry, get_latest_password_reset_otp,
     get_place_cache, get_rating_stats, get_trip_ratings, get_user_by_email,
-    get_user_by_id, increment_password_reset_attempts, list_journal_entries,
+    get_user_by_id, get_user_session, list_journal_entries,
     list_user_itineraries,
+    clear_rate_limit_bucket, rate_limit_hits, record_rate_limit_hit,
     save_itinerary, save_trip_rating, set_place_cache, update_journal_entry,
     update_user_password,
     verify_credentials,
@@ -69,13 +72,32 @@ _env_origins = {
     for o in (os.getenv("CORS_ORIGINS") or "http://localhost:3000").split(",")
     if o.strip()
 }
+_ALLOWED_ORIGINS = sorted(_PROD_ORIGINS | _env_origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=sorted(_PROD_ORIGINS | _env_origins),
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def csrf_origin_guard(request: Request, call_next):
+    """Reject state-changing requests from foreign browser origins.
+
+    The session is an HTTP-only cookie (SameSite=None in production because the
+    frontend and API are different sites), so without this an attacker's page
+    could make a signed-in visitor's browser POST on their behalf. Browsers send
+    ``Origin`` on cross-site writes; Bearer-token API clients send no Origin and
+    cannot be forged by a third-party page, so they pass through.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return await call_next(request)
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin and origin not in _ALLOWED_ORIGINS:
+        return JSONResponse(status_code=403, content={"detail": "Request origin not allowed."})
+    return await call_next(request)
 
 @app.get("/")
 async def health_check():
@@ -120,14 +142,23 @@ def _token_from_request(request: Request, bearer_creds: Optional[HTTPAuthorizati
 
 
 async def _resolve_user(request: Request, bearer_creds: BearerCreds) -> Optional[dict]:
-    user_id = auth.decode_token(_token_from_request(request, bearer_creds))
-    if user_id is None:
+    decoded = auth.decode_token(_token_from_request(request, bearer_creds))
+    if decoded is None:
         return None
+    user_id, token_version = decoded
     try:
-        return get_user_by_id(user_id)
+        user = get_user_session(user_id)
     except Exception as e:
         print(f"session lookup failed: {e}")
         return None
+    if not user:
+        return None
+    # A password reset bumps token_version; tokens minted before it are dead.
+    # Tokens issued before this check existed carried no "ver" claim and decode
+    # as 0, which still matches users who have never reset their password.
+    if int(user.get("token_version") or 0) != token_version:
+        return None
+    return {k: v for k, v in user.items() if k not in ("token_version", "password_hash")}
 
 
 OptionalUser = Annotated[Optional[dict], Depends(_resolve_user)]
@@ -140,6 +171,11 @@ async def require_user(user: OptionalUser) -> dict:
 
 
 CurrentUser = Annotated[dict, Depends(require_user)]
+
+
+def _public_user(user: dict) -> dict:
+    """User fields that are safe to return in a response (no token_version)."""
+    return {k: v for k, v in user.items() if k not in ("token_version", "password_hash")}
 
 
 def _issue_session(response: Response, user: dict) -> None:
@@ -172,22 +208,82 @@ class SignInRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
-# Very small in-process guard against credential stuffing. Multi-worker
-# deployments should put this behind a real rate limiter.
+# ───────────────────────── shared rate limiting ─────────────────────────
+# Counters live in Postgres so the limits hold across Render workers/restarts.
+# If the database is unreachable we fall back to a per-process counter rather
+# than failing open.
+
+_fallback_hits: Dict[str, List[float]] = defaultdict(list)
+
+
+def _client_ip(request: Request) -> str:
+    # Render terminates TLS in front of the app and records the caller in
+    # True-Client-IP. X-Forwarded-For is append-only, so the RIGHTMOST entry is
+    # the address our proxy saw; the leftmost entries are client-supplied and
+    # spoofable. Fall back to the socket peer when neither header is present.
+    trusted = (request.headers.get("true-client-ip") or "").strip()
+    if trusted:
+        return trusted
+    forwarded = [p.strip() for p in (request.headers.get("x-forwarded-for") or "").split(",") if p.strip()]
+    if forwarded:
+        return forwarded[-1]
+    return request.client.host if request.client else "unknown"
+
+
+def _rate_limited(bucket: str, window_seconds: int, max_hits: int) -> bool:
+    """True when ``bucket`` already has ``max_hits`` events in the window."""
+    try:
+        return len(rate_limit_hits(bucket, window_seconds)) >= max_hits
+    except Exception as e:
+        print(f"rate-limit lookup failed, using process-local counter: {e}")
+        now = time.time()
+        hits = [t for t in _fallback_hits[bucket] if now - t < window_seconds]
+        _fallback_hits[bucket] = hits
+        return len(hits) >= max_hits
+
+
+def _record_hit(bucket: str, window_seconds: int) -> None:
+    try:
+        record_rate_limit_hit(bucket, window_seconds)
+    except Exception as e:
+        print(f"rate-limit record failed: {e}")
+        _fallback_hits[bucket].append(time.time())
+
+
+def _enforce_rate_limit(request: Request, scope: str, window_seconds: int, max_hits: int) -> None:
+    """Raise 429 when this client has spent its allowance for ``scope``."""
+    bucket = f"{scope}:{_client_ip(request)}"
+    if _rate_limited(bucket, window_seconds, max_hits):
+        raise HTTPException(status_code=429, detail="Too many requests. Please try again in a few minutes.")
+    _record_hit(bucket, window_seconds)
+
+
+def _enforce_user_rate_limit(
+    request: Request, user: dict, scope: str, window_seconds: int, max_hits: int
+) -> None:
+    """Per-account quota for expensive endpoints, plus a per-IP backstop.
+
+    The per-user bucket keeps one account (or one stolen session) from running
+    up provider bills; the per-IP bucket stops one client cycling accounts.
+    """
+    user_bucket = f"{scope}:user:{user.get('id')}"
+    ip_bucket = f"{scope}:ip:{_client_ip(request)}"
+    if _rate_limited(user_bucket, window_seconds, max_hits) or _rate_limited(
+        ip_bucket, window_seconds, max_hits * 2
+    ):
+        raise HTTPException(
+            status_code=429,
+            detail="You've reached the limit for now. Please try again later.",
+        )
+    _record_hit(user_bucket, window_seconds)
+    _record_hit(ip_bucket, window_seconds)
+
+
+# Sign-in throttling: per email (credential stuffing against one account) and
+# per IP (spraying many accounts). Failures only are counted for the email key.
 _LOGIN_WINDOW_SECONDS = 300
 _LOGIN_MAX_FAILURES = 8
-_login_failures: Dict[str, List[float]] = defaultdict(list)
-
-
-def _too_many_attempts(key: str) -> bool:
-    now = time.time()
-    hits = [t for t in _login_failures[key] if now - t < _LOGIN_WINDOW_SECONDS]
-    _login_failures[key] = hits
-    return len(hits) >= _LOGIN_MAX_FAILURES
-
-
-def _record_attempt(key: str) -> None:
-    _login_failures[key].append(time.time())
+_LOGIN_IP_MAX_FAILURES = 60
 
 
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -202,26 +298,38 @@ async def signup(req: SignUpRequest, response: Response):
     if user is None:
         raise HTTPException(status_code=409, detail="That email is already registered. Sign in instead.")
     _issue_session(response, user)
-    return {"user": user}
+    return {"user": _public_user(user)}
 
 
 @auth_router.post("/login")
-async def login(req: SignInRequest, response: Response):
+async def login(req: SignInRequest, response: Response, request: Request):
     key = req.email.lower().strip()
-    if _too_many_attempts(key):
+    ip = _client_ip(request)
+    email_bucket = f"login:email:{key}"
+    ip_bucket = f"login:ip:{ip}"
+    if _rate_limited(email_bucket, _LOGIN_WINDOW_SECONDS, _LOGIN_MAX_FAILURES) or _rate_limited(
+        ip_bucket, _LOGIN_WINDOW_SECONDS, _LOGIN_IP_MAX_FAILURES
+    ):
         raise HTTPException(status_code=429, detail="Too many sign-in attempts. Try again in a few minutes.")
     user, reason = verify_credentials(req.email, req.password)
     if reason == "db_error":
         raise HTTPException(status_code=503, detail="Database unavailable. Please retry.")
     if user is None:
-        _record_attempt(key)
+        _record_hit(email_bucket, _LOGIN_WINDOW_SECONDS)
+        _record_hit(ip_bucket, _LOGIN_WINDOW_SECONDS)
         if reason == "unknown_email":
             _dummy_hash()  # equalise response time for unknown emails
         # Deliberately vague: never reveal whether the email exists.
         raise HTTPException(status_code=401, detail="Incorrect email or password")
-    _login_failures.pop(key, None)
+    # Successful sign-in clears the email failure count but not the IP one,
+    # so a valid account cannot be used to reset an IP's spray allowance.
+    try:
+        clear_rate_limit_bucket(email_bucket)
+    except Exception as e:
+        print(f"rate-limit clear failed: {e}")
+        _fallback_hits.pop(email_bucket, None)
     _issue_session(response, user)
-    return {"user": user}
+    return {"user": _public_user(user)}
 
 
 @auth_router.post("/logout")
@@ -246,7 +354,8 @@ class ResetPasswordRequest(BaseModel):
 _FORGOT_WINDOW_SECONDS = 900
 _FORGOT_MAX_REQUESTS = 5
 _FORGOT_COOLDOWN_SECONDS = 30
-_forgot_requests: Dict[str, List[float]] = defaultdict(list)
+_FORGOT_IP_MAX_REQUESTS = 20
+_RESET_IP_MAX_REQUESTS = 50
 
 _RESET_SENT_MESSAGE = (
     "If an account exists for that email, we've sent a 6-digit code. "
@@ -255,25 +364,34 @@ _RESET_SENT_MESSAGE = (
 _RESET_BAD_CODE = "That code is incorrect or has expired."
 
 
-def _forgot_rate_limited(key: str) -> bool:
-    now = time.time()
-    hits = [t for t in _forgot_requests[key] if now - t < _FORGOT_WINDOW_SECONDS]
-    _forgot_requests[key] = hits
-    if len(hits) >= _FORGOT_MAX_REQUESTS:
+def _forgot_rate_limited(email_key: str, ip: str) -> bool:
+    # Per-email: max sends per window plus a minimum gap between sends.
+    email_bucket = f"forgot:email:{email_key}"
+    if _rate_limited(email_bucket, _FORGOT_WINDOW_SECONDS, _FORGOT_MAX_REQUESTS):
         return True
-    if hits and now - hits[-1] < _FORGOT_COOLDOWN_SECONDS:
+    try:
+        hits = rate_limit_hits(email_bucket, _FORGOT_COOLDOWN_SECONDS)
+        if hits:
+            return True
+    except Exception:
+        pass
+    # Per-IP: stops one client hammering many different addresses.
+    if _rate_limited(f"forgot:ip:{ip}", _FORGOT_WINDOW_SECONDS, _FORGOT_IP_MAX_REQUESTS):
         return True
     return False
 
 
 @auth_router.post("/forgot-password")
-async def forgot_password(req: ForgotPasswordRequest):
+async def forgot_password(req: ForgotPasswordRequest, request: Request):
     email_key = req.email.lower().strip()
-    if _forgot_rate_limited(email_key):
+    ip = _client_ip(request)
+    if _forgot_rate_limited(email_key, ip):
         raise HTTPException(
             status_code=429,
             detail="Please wait a moment before requesting another code.",
         )
+    _record_hit(f"forgot:email:{email_key}", _FORGOT_WINDOW_SECONDS)
+    _record_hit(f"forgot:ip:{ip}", _FORGOT_WINDOW_SECONDS)
 
     try:
         user = get_user_by_email(req.email)
@@ -309,15 +427,22 @@ async def forgot_password(req: ForgotPasswordRequest):
                 detail="We couldn't send the email right now. Please try again in a moment.",
             )
 
-    _forgot_requests[email_key].append(time.time())
     return {"message": _RESET_SENT_MESSAGE}
 
 
 @auth_router.post("/reset-password")
-async def reset_password(req: ResetPasswordRequest):
+async def reset_password(req: ResetPasswordRequest, request: Request):
     problem = auth.password_problem(req.new_password, req.confirm_password)
     if problem:
         raise HTTPException(status_code=422, detail=problem)
+
+    # Per-IP cap on verification attempts: the 5-attempt limit below is per OTP
+    # row, so without this an attacker could request fresh codes and keep
+    # guessing forever.
+    ip = _client_ip(request)
+    if _rate_limited(f"reset:ip:{ip}", _FORGOT_WINDOW_SECONDS, _RESET_IP_MAX_REQUESTS):
+        raise HTTPException(status_code=429, detail="Too many attempts. Please wait a few minutes.")
+    _record_hit(f"reset:ip:{ip}", _FORGOT_WINDOW_SECONDS)
 
     try:
         user = get_user_by_email(req.email)
@@ -336,15 +461,35 @@ async def reset_password(req: ResetPasswordRequest):
         auth.verify_password(req.otp, _dummy_hash())
         raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
 
+    # Claim the attempt atomically BEFORE verifying, so parallel guesses
+    # cannot all pass the cap check above and race each other.
+    try:
+        claimed = claim_password_reset_attempt(
+            row["id"], user["id"], auth.RESET_OTP_MAX_ATTEMPTS
+        )
+    except Exception as e:
+        print(f"reset-password attempt claim failed: {e}")
+        raise HTTPException(status_code=503, detail="Database unavailable. Please retry.")
+    if not claimed:
+        raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
+
     if not auth.verify_password(req.otp, row["code_hash"]):
-        try:
-            increment_password_reset_attempts(row["id"])
-        except Exception as e:
-            print(f"reset-password attempt update failed: {e}")
+        # The claim above already incremented attempts; nothing else to do.
         raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
 
     try:
-        consume_password_reset_otp(row["id"], user["id"])
+        # Consume atomically: two concurrent requests with the correct code
+        # could both pass verify, but only one wins the conditional UPDATE.
+        consumed = consume_password_reset_otp(row["id"], user["id"])
+    except Exception as e:
+        print(f"reset-password consume failed: {e}")
+        raise HTTPException(status_code=503, detail="Could not update your password. Please retry.")
+    if not consumed:
+        raise HTTPException(status_code=400, detail=_RESET_BAD_CODE)
+
+    try:
+        # update_user_password also bumps token_version, revoking every
+        # session issued before this reset (including a stolen one).
         update_user_password(user["id"], auth.hash_password(req.new_password))
     except Exception as e:
         print(f"reset-password update failed: {e}")
@@ -355,7 +500,7 @@ async def reset_password(req: ResetPasswordRequest):
 
 @auth_router.get("/me")
 async def me(user: CurrentUser):
-    return {"user": user}
+    return {"user": _public_user(user)}
 
 
 @auth_router.get("/itineraries")
@@ -604,8 +749,13 @@ class AskPlaceRequest(BaseModel):
 
 
 @app.post("/api/ask-place")
-async def ask_place(req: AskPlaceRequest):
-    """Answer a question about a specific place using web research + LLM."""
+async def ask_place(req: AskPlaceRequest, request: Request, user: CurrentUser):
+    """Answer a question about a specific place using web research + LLM.
+
+    Requires a session and is rate-limited: every call spends LLM tokens and
+    scrapes the web, so it must not be an open proxy for anonymous callers.
+    """
+    _enforce_user_rate_limit(request, user, "ask-place", window_seconds=3600, max_hits=60)
     try:
         agent_system = get_agent_system()
         result = agent_system.answer_place_question(
@@ -653,8 +803,9 @@ async def ask_place(req: AskPlaceRequest):
 
 
 @app.post("/api/itinerary-description")
-async def itinerary_description(req: ItineraryDescriptionRequest):
+async def itinerary_description(req: ItineraryDescriptionRequest, request: Request, user: CurrentUser):
     """FAST itinerary description with travel details, flight booking details and links via Scrapling."""
+    _enforce_user_rate_limit(request, user, "itinerary-description", window_seconds=3600, max_hits=60)
     try:
         agent_system = get_agent_system()
         result = agent_system.generate_itinerary_description(
@@ -672,10 +823,13 @@ async def itinerary_description(req: ItineraryDescriptionRequest):
 
 
 @app.get("/api/scrapling-search")
-async def scrapling_search_endpoint(q: str = "", origin: str = "", destination: str = "", travel_dates: str = ""):
+async def scrapling_search_endpoint(request: Request, user: CurrentUser, q: str = "", origin: str = "", destination: str = "", travel_dates: str = ""):
     """Direct FAST Scrapling search — returns travel details + flight links for any destination."""
+    _enforce_user_rate_limit(request, user, "scrapling-search", window_seconds=3600, max_hits=60)
     if not q and not destination:
         raise HTTPException(status_code=400, detail="Query or destination required")
+    if len(destination or q) > 200 or len(origin) > 200 or len(travel_dates) > 100:
+        raise HTTPException(status_code=422, detail="Search terms are too long.")
     dest = destination or q
     try:
         from agents.tools.scrapling_search import scrapling_travel_search
@@ -684,11 +838,12 @@ async def scrapling_search_endpoint(q: str = "", origin: str = "", destination: 
         return data
     except Exception as e:
         print(f"Error in scrapling-search: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Search temporarily unavailable. Try again.")
 
 
 @app.post("/api/generate-itinerary")
-async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks, user: OptionalUser):
+async def generate_itinerary(req: PlanRequest, background_tasks: BackgroundTasks, request: Request, user: CurrentUser):
+    _enforce_user_rate_limit(request, user, "generate-itinerary", window_seconds=3600, max_hits=30)
     try:
         agent_system = get_agent_system()
 
@@ -847,7 +1002,8 @@ class TripRatingRequest(BaseModel):
 
 
 @app.post("/api/trip-rating")
-async def post_trip_rating(req: TripRatingRequest, user: OptionalUser):
+async def post_trip_rating(req: TripRatingRequest, request: Request, user: CurrentUser):
+    _enforce_user_rate_limit(request, user, "trip-rating", window_seconds=3600, max_hits=60)
     ok = save_trip_rating(
         req.destination, req.rating, req.feedback or "", req.origin or "",
         req.trip_title or "", user_id=(user or {}).get("id"),
@@ -866,7 +1022,8 @@ async def get_trip_rating(destination: str = "", limit: int = 20):
 
 
 @app.get("/api/place-enrichment")
-async def place_enrichment(q: str, offset: int = 0, use_cache: bool = True):
+async def place_enrichment(request: Request, user: CurrentUser, q: str, offset: int = 0, use_cache: bool = True):
+    _enforce_user_rate_limit(request, user, "place-enrichment", window_seconds=3600, max_hits=300)
     if not q or not q.strip():
         raise HTTPException(status_code=400, detail="q required")
     q = q.strip()[:300]
@@ -882,7 +1039,7 @@ async def place_enrichment(q: str, offset: int = 0, use_cache: bool = True):
                 **cached,
                 "query": q,
                 "source": cached_source,
-                "photos": _rotate(cached.get("photos") or [], offset),
+                "photos": _rotate(_scrub_photo_urls(cached.get("photos") or []), offset),
                 "cached": True,
             }
     try:
@@ -899,12 +1056,40 @@ async def place_enrichment(q: str, offset: int = 0, use_cache: bool = True):
         raise HTTPException(status_code=500, detail="Enrichment failed")
 
 
+def _scrub_photo_urls(photos: List[str]) -> List[str]:
+    """Rewrite legacy cached Google photo URLs to the key-free proxy.
+
+    Older rows in place_reviews_cache stored Google photo URLs with our API key
+    in the query string. Rather than emitting those to browsers (or dropping
+    the photo), extract the photo_reference and point at /api/place-photo.
+    """
+    from urllib.parse import parse_qs, urlparse, quote_plus
+
+    out: List[str] = []
+    for p in photos or []:
+        if not isinstance(p, str) or not p:
+            continue
+        if "key=" not in p:
+            out.append(p)
+            continue
+        try:
+            qs = parse_qs(urlparse(p).query)
+            ref = (qs.get("photo_reference") or [""])[0]
+            if ref:
+                width = (qs.get("maxwidth") or ["800"])[0]
+                out.append(f"/api/place-photo?ref={quote_plus(ref)}&maxwidth={width}")
+        except Exception:
+            continue
+    return out
+
+
 @app.post("/api/places-batch")
-async def places_batch(body: Dict[str, Any]):
+async def places_batch(body: Dict[str, Any], request: Request, user: CurrentUser):
+    _enforce_user_rate_limit(request, user, "places-batch", window_seconds=3600, max_hits=60)
     queries = body.get("queries", [])
     if not isinstance(queries, list) or not queries:
         raise HTTPException(status_code=400, detail="queries list required")
-    queries = [str(x).strip() for x in queries if str(x).strip()][:10]
+    queries = [str(x).strip()[:300] for x in queries if str(x).strip()][:10]
     try:
         from agents.tools.places_enrichment import enrich_place
         from concurrent.futures import ThreadPoolExecutor
@@ -914,7 +1099,7 @@ async def places_batch(body: Dict[str, Any]):
         for qq in queries:
             c = get_place_cache(qq)
             if c and c.get("rating"):
-                results[qq] = {**c, "query": qq, "cached": True}
+                results[qq] = {**c, "query": qq, "photos": _scrub_photo_urls(c.get("photos") or []), "cached": True}
             else:
                 uncached.append(qq)
         if uncached:
@@ -930,11 +1115,40 @@ async def places_batch(body: Dict[str, Any]):
                             pass
                     except Exception as e:
                         print(f"batch enrich {qq} failed: {e}")
-                        results[qq] = {"query": qq, "rating": None, "photos": [], "reviews": [], "error": str(e)}
+                        results[qq] = {"query": qq, "rating": None, "photos": [], "reviews": []}
         return {"results": results}
     except Exception as e:
         print(f"places-batch error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Enrichment failed")
+
+
+@app.get("/api/place-photo")
+async def place_photo(request: Request, ref: str = "", maxwidth: int = 800):
+    """Proxy Google Place photos so the API key never reaches the browser.
+
+    Public on purpose: a browser <img> load cannot attach an Authorization
+    header, and the same-origin cookie works without CORS. It never echoes the
+    key, only proxies Google-hosted imagery for an opaque reference, and is
+    rate-limited per IP so it cannot be used to drain the Places quota.
+    """
+    _enforce_rate_limit(request, "place-photo", window_seconds=3600, max_hits=600)
+    if not ref or len(ref) > 1000 or any(c.isspace() for c in ref):
+        raise HTTPException(status_code=400, detail="ref required")
+    width = max(80, min(int(maxwidth or 800), 1600))
+    try:
+        from agents.tools.places_enrichment import fetch_place_photo
+        fetched = fetch_place_photo(ref, maxwidth=width)
+    except Exception as e:
+        print(f"place-photo error: {e}")
+        fetched = None
+    if not fetched:
+        raise HTTPException(status_code=404, detail="Photo not available")
+    content, content_type = fetched
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400, immutable"},
+    )
 
 
 

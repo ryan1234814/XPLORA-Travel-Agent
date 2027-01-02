@@ -121,6 +121,15 @@ CREATE TABLE IF NOT EXISTS users (
     display_name   TEXT,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Session generation: bumped on password reset so existing JWTs stop working.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS rate_limit_hits (
+    id       BIGSERIAL PRIMARY KEY,
+    bucket   TEXT NOT NULL,
+    hit_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limit_bucket ON rate_limit_hits (bucket, hit_at);
 
 CREATE TABLE IF NOT EXISTS itineraries (
     id                       BIGSERIAL PRIMARY KEY,
@@ -243,6 +252,8 @@ def bootstrap() -> bool:
 # ─────────────────────────── users ───────────────────────────
 
 _USER_PUBLIC = "id, email, display_name, created_at"
+# Internal only: never include token_version in a response body.
+_USER_SESSION = _USER_PUBLIC + ", token_version"
 
 
 def create_user(email, password_hash, display_name=None):
@@ -251,7 +262,7 @@ def create_user(email, password_hash, display_name=None):
         return query_one(
             f"""INSERT INTO users (email, password_hash, display_name)
                 VALUES (%s, %s, %s)
-                RETURNING {_USER_PUBLIC}""",
+                RETURNING {_USER_SESSION}""",
             (email.strip(), password_hash, (display_name or "").strip() or None),
         )
     except pgerr.UniqueViolation:
@@ -272,10 +283,15 @@ def get_user_by_id(user_id):
     return query_one(f"SELECT {_USER_PUBLIC} FROM users WHERE id = %s", (user_id,))
 
 
+def get_user_session(user_id):
+    """Session lookup: public fields plus the token generation (internal use)."""
+    return query_one(f"SELECT {_USER_SESSION} FROM users WHERE id = %s", (user_id,))
+
+
 def get_password_hash(email):
     """Internal helper for the sign-in path: returns the row with the hash."""
     return query_one(
-        "SELECT id, email, display_name, created_at, password_hash "
+        "SELECT id, email, display_name, created_at, token_version, password_hash "
         "FROM users WHERE email_lower = lower(%s)",
         (email.strip(),),
     )
@@ -299,6 +315,9 @@ def verify_credentials(email, password):
         return None, "unknown_email"
     if not verify_password(password, row["password_hash"]):
         return None, "bad_password"
+    # token_version stays on the internal user dict so _issue_session mints a
+    # token for the CURRENT generation; callers must strip it from responses
+    # (see _public_user in backend/api.py).
     return {k: v for k, v in row.items() if k != "password_hash"}, "ok"
 
 
@@ -335,6 +354,22 @@ def get_latest_password_reset_otp(user_id):
     )
 
 
+def claim_password_reset_attempt(otp_id, user_id, max_attempts):
+    """Atomically claim one verification attempt for an OTP.
+
+    The cap is enforced in the UPDATE itself, so parallel guesses cannot all
+    read the same attempts value and slip past the limit. Returns True when
+    the attempt was claimed, False when the code is exhausted/consumed.
+    """
+    affected = execute(
+        "UPDATE password_reset_otps SET attempts = attempts + 1 "
+        "WHERE id = %s AND user_id = %s AND consumed_at IS NULL "
+        "AND attempts < %s",
+        (otp_id, user_id, max_attempts),
+    )
+    return affected > 0
+
+
 def increment_password_reset_attempts(otp_id):
     execute(
         "UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = %s",
@@ -343,18 +378,56 @@ def increment_password_reset_attempts(otp_id):
 
 
 def consume_password_reset_otp(otp_id, user_id):
-    execute(
+    """Mark the OTP used. Returns False if it was already consumed."""
+    affected = execute(
         "UPDATE password_reset_otps SET consumed_at = now() "
-        "WHERE id = %s AND user_id = %s",
+        "WHERE id = %s AND user_id = %s AND consumed_at IS NULL",
         (otp_id, user_id),
     )
+    return affected > 0
 
 
 def update_user_password(user_id, password_hash):
+    """Change the password and invalidate every existing session token."""
     return execute(
-        "UPDATE users SET password_hash = %s WHERE id = %s",
+        "UPDATE users SET password_hash = %s, "
+        "token_version = token_version + 1 WHERE id = %s",
         (password_hash, user_id),
     )
+
+
+# ───────────────────────── shared rate limiter ─────────────────────────
+
+def rate_limit_hits(bucket, window_seconds):
+    """Timestamps of recent hits for ``bucket`` within the window.
+
+    Shared Postgres storage so limits hold across Render workers/restarts.
+    """
+    ensure_schema()
+    rows = query_all(
+        "SELECT extract(epoch FROM hit_at) AS ts FROM rate_limit_hits "
+        "WHERE bucket = %s AND hit_at > now() - (%s * interval '1 second') "
+        "ORDER BY hit_at",
+        (bucket, int(window_seconds)),
+    )
+    return [float(r["ts"]) for r in rows]
+
+
+def record_rate_limit_hit(bucket, window_seconds):
+    ensure_schema()
+    execute("INSERT INTO rate_limit_hits (bucket) VALUES (%s)", (bucket,))
+    # Opportunistic cleanup keeps the table small; correctness never depends
+    # on it (queries always filter by hit_at).
+    execute(
+        "DELETE FROM rate_limit_hits WHERE bucket = %s "
+        "AND hit_at <= now() - (%s * interval '1 second')",
+        (bucket, int(window_seconds)),
+    )
+
+
+def clear_rate_limit_bucket(bucket):
+    ensure_schema()
+    execute("DELETE FROM rate_limit_hits WHERE bucket = %s", (bucket,))
 
 
 # ───────────────────────── itineraries ─────────────────────────

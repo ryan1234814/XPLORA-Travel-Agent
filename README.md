@@ -180,11 +180,23 @@ If the LLM is unavailable, the system falls back to DuckDuckGo web search to sti
 
 - `POST /api/auth/signup` and `POST /api/auth/login` hash the password with bcrypt and return
   an HTTP-only `xplora_session` JWT cookie — the token is never exposed to JavaScript.
+- Each token carries a session generation (`ver`) checked against `users.token_version`;
+  a password reset bumps it, so every session issued before the reset is rejected.
 - Sign-in failures use one generic message, run a dummy hash for unknown emails (no timing
-  oracle) and are rate-limited per email.
-- `/api/generate-itinerary` stores the plan with the caller's `user_id` when a session cookie
-  is present, so `/api/auth/itineraries` returns only your own trips (the heavy itinerary JSON is
-  left out of the list and fetched per trip when you reopen one).
+  oracle) and are rate-limited per email and per IP.
+- Rate-limit counters are stored in Postgres (`rate_limit_hits`) so they hold across
+  workers and restarts, with a per-process fallback only when the database is unreachable.
+- State-changing requests from a browser origin outside `CORS_ORIGINS` / the production
+  frontend are rejected (CSRF guard), because the session cookie is `SameSite=None` in
+  production.
+- `/api/generate-itinerary` stores the plan with the caller's `user_id`, so
+  `/api/auth/itineraries` returns only your own trips (the heavy itinerary JSON is left out
+  of the list and fetched per trip when you reopen one). It and the other provider-backed
+  endpoints (`/api/ask-place`, `/api/itinerary-description`, `/api/scrapling-search`,
+  `/api/place-enrichment`, `/api/places-batch`, `/api/trip-rating`) require a session and
+  are rate-limited per account and per IP. `GET /api/trip-rating` stays public.
+- Google Places photos are proxied through `/api/place-photo`, so the API key never reaches
+  the browser (photo URLs returned to clients are key-free `/api/place-photo?ref=…` URLs).
 - `/app` and `/dashboard` are protected routes; signed-out visitors are sent to `/login?next=…`
   and returned to the requested page after signing in or creating an account.
 
@@ -211,7 +223,12 @@ The login page links to `/forgot-password`: the traveller requests a 6-digit cod
 receives it by email, and enters it with a new password.
 
 - Codes are stored hashed in `password_reset_otps`, expire after 10 minutes, allow 5
-  attempts, are invalidated when a newer code is requested, and are single-use.
+  attempts (claimed atomically, so parallel guesses cannot race past the cap), are
+  invalidated when a newer code is requested, and are single-use.
+- A successful reset bumps `users.token_version`, signing out every existing session.
+- Requesting and verifying codes is rate-limited per email and per IP. In production
+  (`ENVIRONMENT=production`, or on Render/Vercel) the `console` mail transport refuses to
+  send reset codes, so a misconfigured deployment never writes live codes to the logs.
 - `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` live on the Render
   backend for local development (`EMAIL_PROVIDER=console` logs the code instead of sending mail).
 - On the deployed site, `POST /api/otp/forgot-password` is served by the Vercel function

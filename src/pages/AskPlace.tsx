@@ -143,7 +143,7 @@ export default function AskPlace() {
         place: p,
         question: q,
         conversation_id: conversationId || undefined,
-      }, { timeout: 180000 });
+      }, { timeout: 180000, withCredentials: true });
 
       const data: AskPlaceResult = response.data;
       setResult(data);

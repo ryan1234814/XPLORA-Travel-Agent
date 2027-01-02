@@ -27,7 +27,7 @@ export default function TripRating({ destination, origin, tripTitle }: Props) {
 
   const fetchStats = async () => {
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/trip-rating`, { params: { destination }, timeout: 60000 });
+      const res = await axios.get(`${API_BASE_URL}/api/trip-rating`, { params: { destination }, timeout: 60000, withCredentials: true });
       setStats(res.data.stats);
       setRecent(res.data.ratings || []);
     } catch { /* stats are best-effort; ignore fetch failures */ }

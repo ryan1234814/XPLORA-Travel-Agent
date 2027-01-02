@@ -87,9 +87,41 @@ def _google_details(place_id: str) -> Optional[Dict[str, Any]]:
         return None
 
 def _build_photo_url(photo_reference: str, maxwidth: int = 800) -> str:
-    if not GOOGLE_PLACES_API_KEY:
+    """Public, key-free URL for a Google Place photo.
+
+    The real Google ``photo`` endpoint embeds our API key in the query string,
+    so handing that URL to the browser leaked the key to every visitor. We emit
+    a same-backend proxy URL instead; /api/place-photo adds the key server-side.
+    """
+    if not GOOGLE_PLACES_API_KEY or not photo_reference:
         return ""
-    return f"{PLACES_BASE_URL}/photo?maxwidth={maxwidth}&photo_reference={photo_reference}&key={GOOGLE_PLACES_API_KEY}"
+    ref = quote_plus(photo_reference)
+    return f"/api/place-photo?ref={ref}&maxwidth={int(maxwidth)}"
+
+
+def fetch_place_photo(photo_reference: str, maxwidth: int = 800) -> Optional[tuple[bytes, str]]:
+    """Fetch photo bytes from Google Places server-side. Returns (bytes, content_type)."""
+    if not GOOGLE_PLACES_API_KEY or not photo_reference:
+        return None
+    try:
+        resp = requests.get(
+            f"{PLACES_BASE_URL}/photo",
+            params={
+                "maxwidth": int(maxwidth),
+                "photo_reference": photo_reference,
+                "key": GOOGLE_PLACES_API_KEY,
+            },
+            timeout=10,
+        )
+        if resp.status_code != 200 or not resp.content:
+            return None
+        content_type = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+        if not content_type.startswith("image/"):
+            return None
+        return resp.content, content_type
+    except Exception as e:
+        print(f"[Places] photo fetch error: {e}")
+        return None
 
 
 def _wikipedia_lookup(query: str) -> Optional[Dict[str, Any]]:
@@ -356,6 +388,8 @@ def enrich_place(query: str, offset: int = 0) -> Dict[str, Any]:
             })
         name = src.get("name") or hit.get("name") or query
         maps_url = src.get("url") or f"https://www.google.com/maps/search/?api=1&query={query.replace(' ','+')}"
+        # Never re-emit a legacy cached photo URL that carries our API key.
+        photos = [p for p in photos if "key=" not in p]
         return {
             "query": query,
             "place_id": place_id,

@@ -11,6 +11,7 @@ credentials are configured (see ``config/mail_config.py``).
 
 import html
 import json
+import os
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -27,6 +28,17 @@ from db.database import (
 )
 
 RESEND_ENDPOINT = "https://api.resend.com/emails"
+
+
+def _is_production() -> bool:
+    env = (os.getenv("ENVIRONMENT") or os.getenv("NODE_ENV") or "").strip().lower()
+    if env in ("production", "prod"):
+        return True
+    # Render sets RENDER=true on deployed services; treat any non-local deploy
+    # as production even when ENVIRONMENT was never configured.
+    if (os.getenv("RENDER") or "").strip().lower() == "true":
+        return True
+    return bool(os.getenv("RENDER_SERVICE_ID") or os.getenv("VERCEL"))
 
 
 # ───────────────────────────── content helpers ─────────────────────────────
@@ -516,13 +528,23 @@ def send_password_reset_otp(
         return False
 
     if cfg.provider == "console":
+        # Console transport writes the code into the server log. In production
+        # that would put live reset codes in Render's log stream, so fail closed
+        # there instead of delivering them to nobody (and to log readers).
+        if _is_production():
+            print("[mail] refusing to send a password reset code via console "
+                  "transport in production — configure EMAIL_PROVIDER + credentials.")
+            return False
         _send_via_console_with_body(cfg, to_email, subject, text_body)
         return True
 
     try:
         _dispatch(cfg, to_email, subject, text_body, html_body)
     except Exception as exc:
-        print(f"[mail] failed to send password reset email to {to_email}: {exc}")
+        # Do not include the exception text: provider errors can echo the
+        # request (and for SMTP, credentials).
+        print(f"[mail] failed to send password reset email to {to_email}: "
+              f"{type(exc).__name__}")
         return False
 
     print(f"[mail] password reset code sent to {to_email} via {cfg.provider}")

@@ -17,12 +17,67 @@ import { Pool } from 'pg';
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const OTP_TTL_MINUTES = 10;
 const REQUEST_COOLDOWN_SECONDS = 30;
+// Shared (Postgres-backed) limits so they hold across serverless instances.
+const WINDOW_SECONDS = 900;
+const EMAIL_MAX_REQUESTS = 5;
+const IP_MAX_REQUESTS = 20;
 
 const RESET_SENT_MESSAGE =
   "If an account exists for that email, we've sent a 6-digit code. " +
   `It expires in ${OTP_TTL_MINUTES} minutes.`;
 
 let pool;
+let rateTableReady = false;
+
+function clientIp(req) {
+  // Vercel sets x-real-ip; x-forwarded-for is append-only so only the rightmost
+  // entry is trustworthy, the leftmost can be spoofed by the caller.
+  const real = String(req.headers?.['x-real-ip'] || '').trim();
+  if (real) return real;
+  const parts = String(req.headers?.['x-forwarded-for'] || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length) return parts[parts.length - 1];
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+async function ensureRateTable() {
+  if (rateTableReady) return;
+  await getPool().query(
+    'CREATE TABLE IF NOT EXISTS rate_limit_hits (' +
+      'id BIGSERIAL PRIMARY KEY, bucket TEXT NOT NULL, ' +
+      'hit_at TIMESTAMPTZ NOT NULL DEFAULT now())',
+  );
+  await getPool().query(
+    'CREATE INDEX IF NOT EXISTS idx_rate_limit_bucket ON rate_limit_hits (bucket, hit_at)',
+  );
+  rateTableReady = true;
+}
+
+/**
+ * Returns true when the caller is over a limit for this bucket. Records the
+ * hit at the same time so every path (known email, unknown email, misconfigured
+ * mail) counts, keeping the response pattern identical for both.
+ */
+async function hitAndCheckLimit(bucket, windowSeconds, maxHits) {
+  try {
+    await ensureRateTable();
+    const recent = await getPool().query(
+      "SELECT 1 FROM rate_limit_hits WHERE bucket = $1 " +
+        "AND hit_at > now() - ($2 * interval '1 second') LIMIT $3",
+      [bucket, windowSeconds, maxHits],
+    );
+    if (recent.rowCount >= maxHits) return true;
+    // Only allowed requests extend the window, so blocked attempts cannot
+    // keep a bucket locked out forever.
+    await getPool().query('INSERT INTO rate_limit_hits (bucket) VALUES ($1)', [bucket]);
+    return false;
+  } catch (err) {
+    console.error('[otp] rate-limit check failed:', err?.message || err);
+    return false;
+  }
+}
 
 function getPool() {
   if (!pool) {
@@ -152,6 +207,16 @@ export default async function handler(req, res) {
   const email = typeof body?.email === 'string' ? body.email.trim() : '';
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(422).json({ detail: 'Enter a valid email address.' });
+  }
+
+  // Shared per-email and per-IP limits, applied before any account lookup so
+  // the 429 response cannot reveal whether an account exists.
+  const emailBucket = `forgot:email:${email.toLowerCase()}`;
+  const ipBucket = `forgot:ip:${clientIp(req)}`;
+  const emailLimited = await hitAndCheckLimit(emailBucket, WINDOW_SECONDS, EMAIL_MAX_REQUESTS);
+  const ipLimited = await hitAndCheckLimit(ipBucket, WINDOW_SECONDS, IP_MAX_REQUESTS);
+  if (emailLimited || ipLimited) {
+    return res.status(429).json({ detail: 'Please wait a moment before requesting another code.' });
   }
 
   let user;

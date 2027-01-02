@@ -17,6 +17,18 @@ export const API_BASE_URL = import.meta.env.PROD
   ? ''
   : (envUrl || 'http://localhost:8000');
 
+/**
+ * Resolves a backend-relative asset path (e.g. `/api/place-photo?...`) to a
+ * URL the browser can load. In production API_BASE_URL is '' so the path is
+ * returned unchanged (same origin through the Vercel rewrite); in dev it is
+ * prefixed with the local backend origin. Absolute URLs pass through as-is.
+ */
+export function apiAssetUrl(path: string): string {
+  if (!path) return '';
+  if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
+  return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
 // Fire-and-forget warm-up. Render's free tier sleeps after ~15 min idle and the
 // next request cold-starts in ~50-60s. Pinging an API endpoint on app load
 // overlaps that cold start with the user reading the page, instead of blocking

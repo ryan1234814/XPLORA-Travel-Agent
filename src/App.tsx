@@ -64,16 +64,20 @@ async function webSearchFallback(destination: string, duration: number, interest
         timeout: 10000,
       });
       const html = res.data as string;
-      const links: { title: string; snippet: string; href: string }[] = [];            const sec = typeof document !== 'undefined' ? document.createElement('div') : null;
-      if (!sec) return [];
-      sec.innerHTML = html;
-      sec.querySelectorAll('result__a, result__snippet').forEach((el) => {
+      const links: { title: string; snippet: string; href: string }[] = [];
+      if (typeof DOMParser === 'undefined') return [];
+      // Parse into an inert document instead of assigning innerHTML: scripts and
+      // inline handlers in the fetched page never run, and nothing touches our DOM.
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('result__a, result__snippet').forEach((el) => {
         const text = (el.textContent || '').trim();
         if (!text) return;
         if (el.classList.contains('result__a')) {
+          const href = (el.getAttribute('href') || '').replace(/\/uddg=/, '');
+          if (!/^https?:\/\//i.test(href)) return;
           const existing = links[links.length - 1];
           if (existing) existing.title = text;
-          else links.push({ title: text, snippet: '', href: (el.getAttribute('href') || '').replace(/\/uddg=/, '') });
+          else links.push({ title: text, snippet: '', href });
         } else if (el.classList.contains('result__snippet') && links.length) {
           links[links.length - 1].snippet = text;
         }
@@ -2080,7 +2084,15 @@ function App() {
                     )}
 
                     <button
-                      onClick={() => livePlot && window.open(livePlot.url, '_blank', 'noopener,noreferrer')}
+                      onClick={() => {
+                        if (!livePlot) return;
+                        // Only ever open a Google Maps directions link.
+                        try {
+                          const parsed = new URL(livePlot.url, window.location.origin);
+                          if (parsed.protocol !== 'https:' || !/(^|\.)google\.[a-z.]+$/.test(parsed.hostname)) return;
+                          window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+                        } catch { /* malformed route url: do nothing */ }
+                      }}
                       disabled={!livePlot}
                       title={livePlot ? 'Open the route in Google Maps' : 'No route data available yet'}
                       className="btn-secondary flex h-9 w-full items-center justify-center gap-2 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-40"
