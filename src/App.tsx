@@ -490,9 +490,21 @@ function App() {
   const [searchParams] = useSearchParams();
   const savedTripIdParam = searchParams.get('trip');
   const destParam = searchParams.get('dest');
+  const viewParam = searchParams.get('view');
   const [savedTripId, setSavedTripId] = useState<number | null>(null);
   const [savedTripTitle, setSavedTripTitle] = useState('');
   const [savedTripBusy, setSavedTripBusy] = useState(false);
+
+  // Keep the planner/results view in sync with browser Back/Forward navigation
+  // when moving from the planner page to the generated itinerary page.
+  useEffect(() => {
+    if (viewParam === 'itinerary' && (itinerary || isLoading)) {
+      setPlannerOpen(false);
+    } else if (!viewParam && !savedTripIdParam && !isLoading && !plannerOpen && !itinerary) {
+      setPlannerOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewParam, savedTripIdParam]);
 
   // Landing-page destination cards deep-link here with ?dest=Kyoto — pre-fill the
   // planner so the visitor lands mid-brief instead of on an empty form.
@@ -681,6 +693,11 @@ function App() {
     setError(null);
     setFieldErrors({});
     setItinerary(null);
+    setPlannerOpen(false);
+    if (!savedTripIdParam) {
+      navigate('/app?view=itinerary');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const effectiveDuration = tripStops.length > 1 ? totalTripDays : duration;
     const effectiveTitle = tripStops.length > 1
@@ -730,8 +747,10 @@ function App() {
 
       setActiveTab(0);
       setPlannerOpen(false); // results take the stage; brief stays one click away
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error(err);
+      setPlannerOpen(true);
       const apiErr = err as { response?: { data?: { detail?: string } }; code?: string };
       const detail = apiErr.response?.data?.detail || '';
       if (detail.includes('capacity') || detail.includes('rate limit') || detail.includes('overloaded')) {
@@ -985,7 +1004,7 @@ function App() {
       )}
 
       {/* ===== Collapsed trip brief ===== */}
-      {viewMode === 'itinerary' && itinerary && !plannerOpen && (
+      {viewMode === 'itinerary' && (itinerary || isLoading) && !plannerOpen && (
         <section className="mx-auto max-w-wide px-4 pt-5 sm:px-6" aria-label="Trip brief">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3 sm:px-5">
             <span className="flex min-w-0 items-center gap-2">
@@ -993,12 +1012,18 @@ function App() {
               <span className="truncate text-[14px] font-medium text-ink">{destination.trim() || 'Trip brief'}</span>
             </span>
             <span className="hidden text-[13px] text-ink-muted sm:block">
-              {duration} {duration === 1 ? 'day' : 'days'} · {groupSize} {groupSize === 1 ? 'traveller' : 'travellers'} · {pace} · {budget}
+              {tripStops.length > 1 ? totalTripDays : duration} {(tripStops.length > 1 ? totalTripDays : duration) === 1 ? 'day' : 'days'} · {groupSize} {groupSize === 1 ? 'traveller' : 'travellers'} · {pace} · {budget}
             </span>
             <div className="ml-auto flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => { setPlannerOpen(true); setStep(0); setStepError(null); }}
+                onClick={() => {
+                  setPlannerOpen(true);
+                  setStep(0);
+                  setStepError(null);
+                  navigate('/app');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className="btn-secondary h-8 px-3 text-[13px] font-medium"
               >
                 Edit brief
@@ -1018,7 +1043,7 @@ function App() {
       )}
 
       {/* ===== Trip planner ===== */}
-      {viewMode === 'itinerary' && (!itinerary || plannerOpen) && (
+      {viewMode === 'itinerary' && !isLoading && (!itinerary || plannerOpen) && (
         <section className="mx-auto max-w-wide px-4 pt-5 sm:px-6" aria-label="Trip planner">
           <div className="flat-card overflow-hidden">
             <div className="border-b border-line px-5 pt-5 sm:px-7">
@@ -1630,12 +1655,19 @@ function App() {
         ) : !itinerary && !isLoading ? (
           <PlannerEmptyState destination={destination} />
         ) : isLoading ? (
-          <div className="flex min-h-[52vh] flex-col items-center justify-center gap-4 py-16">
-            <Loader2 className="h-5 w-5 animate-spin text-accent" />
-            <div className="space-y-1 text-center">
-              <h3 className="text-[18px] font-medium text-ink">Building your itinerary</h3>
-              <p className="text-[13px] text-ink-muted">
-                Researching routes for {destination || 'your destination'}
+          <div className="content-enter flex min-h-[68vh] flex-col items-center justify-center gap-5 py-20">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-surface shadow-soft">
+              <Loader2 className="h-6 w-6 animate-spin text-accent" />
+            </div>
+            <div className="space-y-1.5 text-center">
+              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-accent">
+                Generating your itinerary
+              </p>
+              <h2 className="font-display text-[32px] leading-tight text-ink">
+                Building your trip to {destination || 'your destination'}
+              </h2>
+              <p className="mx-auto max-w-md text-[14px] text-ink-muted">
+                Six specialist agents are researching routes, weather, budget and local insight.
               </p>
             </div>
           </div>
